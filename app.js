@@ -6,7 +6,7 @@ import {
   getFirestore, collection, addDoc, deleteDoc, doc, query, where, orderBy, onSnapshot, serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
-// Apnar Firebase project configuration
+// Apnar Firebase project configuration (Already bosiye dewa hoyeche)
 const firebaseConfig = {
   apiKey: "AIzaSyB3yACjhU5Fy3CkP_EpRn7L65onLEfY2PM",
   authDomain: "accounts-6cc17.firebaseapp.com",
@@ -98,7 +98,7 @@ transactionForm.addEventListener("submit", async (e) => {
       type,
       category,
       createdAt: serverTimestamp(),
-      date: new Date().toLocaleDateString("en-GB") // DD/MM/YYYY
+      date: new Date().toLocaleDateString("en-GB")
     });
     transactionForm.reset();
   } catch (error) {
