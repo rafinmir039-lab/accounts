@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -1128,12 +1128,18 @@
             <form id="bank-tx-form" class="form-card">
               <div class="card-head">
                 <h3>Bank Deposit / Withdraw / Transfer</h3>
-                <span class="hint">Update bank balance &amp; ledger</span>
+                <span class="hint">Update bank balance &amp; branch deposit</span>
               </div>
               <div class="form-row">
                 <div class="field">
                   <label for="bank-tx-account">Bank Account</label>
                   <select id="bank-tx-account" required></select>
+                </div>
+                <div class="field">
+                  <label for="bank-tx-branch">Branch (Optional)</label>
+                  <select id="bank-tx-branch">
+                    <option value="">General / No Branch</option>
+                  </select>
                 </div>
                 <div class="field">
                   <label for="bank-tx-action">Transaction Type</label>
@@ -1162,7 +1168,7 @@
               <div class="form-row">
                 <div class="field field-wide">
                   <label for="bank-tx-title">Description / Ref</label>
-                  <input type="text" id="bank-tx-title" placeholder="e.g. Cheque deposit, EFT transfer" required>
+                  <input type="text" id="bank-tx-title" placeholder="e.g. Branch daily sale deposit, Cheque" required>
                 </div>
                 <div class="field field-action">
                   <button type="submit" class="btn primary">Save Bank Tx</button>
@@ -1171,17 +1177,50 @@
             </form>
           </div>
 
+          <form id="branch-form" class="form-card">
+            <div class="card-head">
+              <h3>Branches &amp; Branch-wise Bank Deposits</h3>
+              <span class="hint">Add your branches to track how much entered bank from each branch</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="branch-name">Branch Name</label>
+                <input type="text" id="branch-name" placeholder="e.g. Mirpur Branch, Uttara Showroom" required>
+              </div>
+              <div class="field field-wide">
+                <label for="branch-location">Location / Phone (Optional)</label>
+                <input type="text" id="branch-location" placeholder="Address or manager phone">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn primary">Add Branch</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="bank-branches-grid" class="account-cards-grid"></div>
+
           <div id="bank-accounts-grid" class="account-cards-grid"></div>
 
-          <div class="table-container">
-            <div class="card-head">
+          <div id="bank-tx-table-card" class="table-container">
+            <div class="toolbar">
               <h3>Bank Transactions</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="bank-tx-search" placeholder="Search branch, bank, ref...">
+                <select id="bank-filter-branch">
+                  <option value="all">All Branches</option>
+                </select>
+                <select id="bank-filter-account">
+                  <option value="all">All Banks</option>
+                </select>
+                <span class="pill-total" id="bank-filtered-total">In: ৳ 0.00</span>
+              </div>
             </div>
             <table>
               <thead>
                 <tr>
                   <th>Date</th>
                   <th>Bank Account</th>
+                  <th>Branch</th>
                   <th>Description</th>
                   <th>Type</th>
                   <th class="num">Amount</th>
@@ -1449,7 +1488,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
