@@ -1,8 +1,0 @@
-const firebaseConfig = {
-  apiKey: "PASTE_HERE",
-  authDomain: "accounts-6cc17.firebaseapp.com",
-  projectId: "accounts-6cc17",
-  storageBucket: "accounts-6cc17.firebasestorage.app",
-  messagingSenderId: "PASTE_HERE",
-  appId: "PASTE_HERE"
-};
