@@ -1642,7 +1642,6 @@ function syncSupplierTxFormFields() {
   const itemLabel = document.getElementById("sup-tx-item-label");
   const itemInput = document.getElementById("sup-tx-item");
   const qtyWrap = document.getElementById("sup-tx-qty-wrap");
-  const unitWrap = document.getElementById("sup-tx-unit-wrap");
   const amtLabel = document.getElementById("sup-tx-amount-label");
   const chanWrap = document.getElementById("sup-tx-channel-wrap");
   const accWrap = document.getElementById("sup-tx-account-wrap");
@@ -1652,7 +1651,6 @@ function syncSupplierTxFormFields() {
     itemInput.placeholder = "e.g. Cotton Fabric, Invoice #12";
     amtLabel.textContent = "Purchase Amount";
     qtyWrap.classList.remove("hidden");
-    unitWrap.classList.remove("hidden");
     chanWrap.classList.add("hidden");
     accWrap.classList.add("hidden");
   } else if (kind === "payment") {
@@ -1660,7 +1658,6 @@ function syncSupplierTxFormFields() {
     itemInput.placeholder = "e.g. Cash paid, Cheque #21, TrxID";
     amtLabel.textContent = "Payment Amount";
     qtyWrap.classList.add("hidden");
-    unitWrap.classList.add("hidden");
     chanWrap.classList.remove("hidden");
     syncChannelAccountPicker("sup-tx-channel", "sup-tx-account-wrap", "sup-tx-account");
   } else if (kind === "return") {
@@ -1668,7 +1665,6 @@ function syncSupplierTxFormFields() {
     itemInput.placeholder = "e.g. Damaged piece return";
     amtLabel.textContent = "Return Amount";
     qtyWrap.classList.remove("hidden");
-    unitWrap.classList.remove("hidden");
     chanWrap.classList.add("hidden");
     accWrap.classList.add("hidden");
   } else {
@@ -1676,7 +1672,6 @@ function syncSupplierTxFormFields() {
     itemInput.placeholder = "e.g. Cash Discount, Target Bonus";
     amtLabel.textContent = "Discount / Bonus Amount";
     qtyWrap.classList.add("hidden");
-    unitWrap.classList.add("hidden");
     chanWrap.classList.add("hidden");
     accWrap.classList.add("hidden");
   }
@@ -2460,22 +2455,10 @@ document.getElementById("supplier-form").addEventListener("submit", async (e) =>
   }
 });
 
-function autoCalcSupplierAmount() {
-  const kind = document.getElementById("sup-tx-kind").value;
-  if (kind !== "purchase" && kind !== "return") return;
-  const unitPrice = parseFloat(document.getElementById("sup-tx-unit-price").value);
-  const qty = parseFloat(document.getElementById("sup-tx-qty").value) || 0;
-  if (unitPrice > 0 && qty > 0) {
-    document.getElementById("sup-tx-amount").value = (unitPrice * qty).toFixed(2);
-  }
-}
-
 document.getElementById("sup-tx-kind").addEventListener("change", syncSupplierTxFormFields);
 document.getElementById("sup-tx-channel").addEventListener("change", () => {
   syncChannelAccountPicker("sup-tx-channel", "sup-tx-account-wrap", "sup-tx-account");
 });
-document.getElementById("sup-tx-qty").addEventListener("input", autoCalcSupplierAmount);
-document.getElementById("sup-tx-unit-price").addEventListener("input", autoCalcSupplierAmount);
 
 document.getElementById("supplier-tx-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -2491,7 +2474,6 @@ document.getElementById("supplier-tx-form").addEventListener("submit", async (e)
   const isoDate = document.getElementById("sup-tx-date").value || todayISO();
   const item = document.getElementById("sup-tx-item").value.trim();
   const qty = parseFloat(document.getElementById("sup-tx-qty").value) || 0;
-  const unitPrice = parseFloat(document.getElementById("sup-tx-unit-price").value) || 0;
   const amount = parseFloat(document.getElementById("sup-tx-amount").value);
   const note = document.getElementById("sup-tx-note").value.trim();
   const meta =
@@ -2514,7 +2496,6 @@ document.getElementById("supplier-tx-form").addEventListener("submit", async (e)
       txKind,
       item,
       qty: txKind === "purchase" || txKind === "return" ? qty || 1 : 0,
-      unitPrice: txKind === "purchase" || txKind === "return" ? unitPrice : 0,
       amount,
       note,
       ...meta,
@@ -2524,7 +2505,6 @@ document.getElementById("supplier-tx-form").addEventListener("submit", async (e)
     });
     document.getElementById("sup-tx-item").value = "";
     document.getElementById("sup-tx-qty").value = "1";
-    document.getElementById("sup-tx-unit-price").value = "";
     document.getElementById("sup-tx-amount").value = "";
     document.getElementById("sup-tx-note").value = "";
     document.getElementById("sup-tx-date").value = todayISO();
