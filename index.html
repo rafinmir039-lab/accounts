@@ -3,295 +3,354 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HisabPro — Company Accounts & Reports</title>
+  <title>HisabPro Studio — Colorful Company Accounts</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --mesh-1: #ff6b6b;
+      --mesh-2: #6366f1;
+      --mesh-3: #06b6d4;
+      --mesh-4: #f59e0b;
+      --accent-from: #ec4899;
+      --accent-to: #6366f1;
+    }
+
+    body[data-theme="mint"] {
+      --mesh-1: #10b981;
+      --mesh-2: #06b6d4;
+      --mesh-3: #84cc16;
+      --mesh-4: #3b82f6;
+      --accent-from: #059669;
+      --accent-to: #0284c7;
+    }
+
+    body[data-theme="berry"] {
+      --mesh-1: #d946ef;
+      --mesh-2: #7c3aed;
+      --mesh-3: #fb7185;
+      --mesh-4: #38bdf8;
+      --accent-from: #c026d3;
+      --accent-to: #4f46e5;
+    }
+
     body {
       font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
-      background: radial-gradient(circle at top right, #eef2ff 0%, #f8fafc 45%, #fdf2f8 100%);
+      background-color: #0b1021;
+      color: #0f172a;
       min-height: 100vh;
+      overflow-x: hidden;
     }
-    .sidebar-grad {
-      background: linear-gradient(165deg, #1e1b4b 0%, #312e81 48%, #5b21b6 100%);
+
+    .aurora-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--mesh-1) 35%, transparent), transparent 45%),
+        radial-gradient(circle at 88% 15%, color-mix(in srgb, var(--mesh-2) 40%, transparent), transparent 45%),
+        radial-gradient(circle at 80% 85%, color-mix(in srgb, var(--mesh-3) 35%, transparent), transparent 48%),
+        radial-gradient(circle at 20% 88%, color-mix(in srgb, var(--mesh-4) 30%, transparent), transparent 45%),
+        linear-gradient(135deg, #0b1021 0%, #131b36 55%, #0f172a 100%);
     }
-    .glass-card {
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(226, 232, 240, 0.8);
+
+    .bento-card {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 18px 40px -18px rgba(2, 6, 23, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
+
+    .bento-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 24px 48px -20px rgba(2, 6, 23, 0.55);
+    }
+
+    .accent-btn {
+      background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+    }
+
+    .pill-active {
+      background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+      color: #fff;
+      box-shadow: 0 10px 25px -8px rgba(236, 72, 153, 0.55);
+    }
+
     @media print {
       .no-print { display: none !important; }
+      .aurora-bg { display: none !important; }
       body { background: #fff !important; }
+      .bento-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
     }
   </style>
 </head>
-<body class="text-slate-800">
-  <div class="flex min-h-screen">
-    <!-- Sidebar -->
-    <aside id="sidebar" class="no-print sidebar-grad text-white w-72 fixed inset-y-0 left-0 z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between p-5 shadow-2xl">
-      <div>
-        <div class="flex items-center justify-between mb-8">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-pink-500 to-indigo-400 flex items-center justify-center shadow-lg">
-              <i data-lucide="wallet-cards" class="w-6 h-6 text-white"></i>
-            </div>
-            <div>
-              <h1 class="text-xl font-extrabold tracking-tight">HisabPro</h1>
-              <p class="text-xs text-indigo-200">Company Accounts Suite</p>
-            </div>
-          </div>
-          <button onclick="toggleSidebar()" class="lg:hidden text-indigo-200 hover:text-white">
-            <i data-lucide="x" class="w-6 h-6"></i>
-          </button>
-        </div>
+<body data-theme="sunset">
+  <div class="aurora-bg"></div>
 
-        <nav class="space-y-1.5">
-          <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-white/15 text-white shadow-sm">
-            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
-          </button>
-          <button data-tab="transactions" onclick="switchTab('transactions')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-indigo-100 hover:bg-white/10">
-            <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Income & Expense
-          </button>
-          <button data-tab="accounts" onclick="switchTab('accounts')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-indigo-100 hover:bg-white/10">
-            <i data-lucide="landmark" class="w-4 h-4"></i> Assets & Liabilities
-          </button>
-          <button data-tab="reports" onclick="switchTab('reports')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-indigo-100 hover:bg-white/10">
-            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Financial Reports
-          </button>
-        </nav>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Floating Capsule Header -->
+    <header class="no-print bento-card rounded-3xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl accent-btn flex items-center justify-center text-white shadow-lg">
+          <i data-lucide="sparkles" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-extrabold tracking-tight text-slate-900">HisabPro Studio</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-fuchsia-100 text-fuchsia-700">UNIQUE UI</span>
+          </div>
+          <p class="text-xs text-slate-500">আয়, ব্যয়, সম্পদ, দায় ও লাইভ রিপোর্ট</p>
+        </div>
       </div>
 
-      <div class="bg-white/10 rounded-2xl p-4 border border-white/15">
-        <div class="flex items-center gap-2 text-xs font-semibold mb-1">
-          <span id="dbDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+      <!-- Theme Switcher -->
+      <div class="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+        <button onclick="setTheme('sunset')" title="Aurora Sunset" class="w-7 h-7 rounded-xl bg-gradient-to-br from-rose-500 to-indigo-500 ring-2 ring-white"></button>
+        <button onclick="setTheme('mint')" title="Tropical Mint" class="w-7 h-7 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500"></button>
+        <button onclick="setTheme('berry')" title="Cyber Berry" class="w-7 h-7 rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-600"></button>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+          <span id="dbDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span id="dbStatus">Connecting...</span>
         </div>
-        <p class="text-[11px] text-indigo-200 leading-relaxed">
-          Firebase Firestore synced when config is set; local fallback active otherwise.
-        </p>
+        <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> CSV
+        </button>
+        <button onclick="openTxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white accent-btn shadow-md hover:opacity-95 flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Add Entry
+        </button>
       </div>
-    </aside>
+    </header>
 
-    <!-- Main Content -->
-    <div class="flex-1 lg:ml-72 flex flex-col min-w-0">
-      <!-- Topbar -->
-      <header class="no-print sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-100 text-slate-700">
-            <i data-lucide="menu" class="w-5 h-5"></i>
-          </button>
+    <!-- Floating Pill Navigation -->
+    <nav class="no-print flex flex-wrap gap-2">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-pill pill-active px-5 py-2.5 rounded-full text-sm font-bold flex items-center gap-2">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i> Bento Overview
+      </button>
+      <button data-tab="transactions" onclick="switchTab('transactions')" class="nav-pill bento-card px-5 py-2.5 rounded-full text-sm font-bold text-slate-700 flex items-center gap-2">
+        <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Income & Expense
+      </button>
+      <button data-tab="accounts" onclick="switchTab('accounts')" class="nav-pill bento-card px-5 py-2.5 rounded-full text-sm font-bold text-slate-700 flex items-center gap-2">
+        <i data-lucide="vault" class="w-4 h-4"></i> Assets & Liabilities
+      </button>
+      <button data-tab="reports" onclick="switchTab('reports')" class="nav-pill bento-card px-5 py-2.5 rounded-full text-sm font-bold text-slate-700 flex items-center gap-2">
+        <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i> Reports
+      </button>
+    </nav>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-3xl p-5 text-white bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-600 shadow-xl">
+          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-white/90">
+            <span>Total Income</span>
+            <span class="p-2 rounded-xl bg-white/20"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiIncome" class="text-3xl font-extrabold mt-3">৳0</div>
+          <p class="text-xs text-white/80 mt-1">মোট আয়</p>
+        </div>
+
+        <div class="rounded-3xl p-5 text-white bg-gradient-to-br from-rose-500 via-pink-500 to-fuchsia-600 shadow-xl">
+          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-white/90">
+            <span>Total Expense</span>
+            <span class="p-2 rounded-xl bg-white/20"><i data-lucide="trending-down" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiExpense" class="text-3xl font-extrabold mt-3">৳0</div>
+          <p class="text-xs text-white/80 mt-1">মোট ব্যয়</p>
+        </div>
+
+        <div class="rounded-3xl p-5 text-white bg-gradient-to-br from-indigo-500 via-violet-600 to-purple-700 shadow-xl">
+          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-white/90">
+            <span>Net Profit</span>
+            <span class="p-2 rounded-xl bg-white/20"><i data-lucide="flame" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiProfit" class="text-3xl font-extrabold mt-3">৳0</div>
+          <p class="text-xs text-white/80 mt-1">নিট লাভ / ক্ষতি</p>
+        </div>
+
+        <div class="rounded-3xl p-5 text-white bg-gradient-to-br from-amber-400 via-orange-500 to-red-500 shadow-xl">
+          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-white/90">
+            <span>Net Equity</span>
+            <span class="p-2 rounded-xl bg-white/20"><i data-lucide="crown" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiEquity" class="text-3xl font-extrabold mt-3">৳0</div>
+          <p class="text-xs text-white/80 mt-1">সম্পদ − দায়</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="bento-card rounded-3xl p-6 lg:col-span-7">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-extrabold text-slate-900">Cashflow Pulse</h3>
+            <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">Live Chart</span>
+          </div>
+          <canvas id="cashflowChart" height="135"></canvas>
+        </div>
+
+        <div class="bento-card rounded-3xl p-6 lg:col-span-5 flex flex-col justify-between">
           <div>
-            <h2 id="pageTitle" class="text-xl font-bold text-slate-900">Dashboard</h2>
-            <p class="text-xs text-slate-500">আয়, ব্যয়, সম্পদ, দায় ও স্বয়ংক্রিয় রিপোর্ট</p>
+            <h3 class="font-extrabold text-slate-900 mb-1">Assets vs Liabilities</h3>
+            <p class="text-xs text-slate-500 mb-4">ব্যালেন্স শিট অনুপাত</p>
           </div>
+          <canvas id="balanceChart" height="185"></canvas>
         </div>
-        <div class="flex items-center gap-2.5">
-          <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5">
-            <i data-lucide="download" class="w-4 h-4"></i> CSV
-          </button>
-          <button onclick="openTxModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-md hover:opacity-95 flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-4 h-4"></i> New Entry
-          </button>
+      </div>
+
+      <div class="bento-card rounded-3xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-slate-900">Recent Activity</h3>
+          <button onclick="switchTab('transactions')" class="text-xs font-bold text-indigo-600 hover:underline">Manage All →</button>
         </div>
-      </header>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-[11px] uppercase tracking-wider text-slate-400 border-b">
+              <tr>
+                <th class="py-2.5 pr-4">Date</th>
+                <th class="py-2.5 pr-4">Title</th>
+                <th class="py-2.5 pr-4">Category</th>
+                <th class="py-2.5 pr-4">Method</th>
+                <th class="py-2.5 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="recentTxBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-      <main class="p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
-        <!-- DASHBOARD -->
-        <section id="tab-dashboard" class="space-y-6">
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/20">
-              <div class="flex justify-between items-start">
-                <span class="text-xs uppercase tracking-wider font-semibold text-emerald-100">Total Income</span>
-                <i data-lucide="trending-up" class="w-5 h-5 text-emerald-100"></i>
-              </div>
-              <div id="kpiIncome" class="text-2xl font-extrabold mt-2">৳0</div>
-            </div>
+    <!-- TRANSACTIONS -->
+    <section id="tab-transactions" class="hidden space-y-5">
+      <div class="bento-card rounded-3xl p-5 flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2">
+          <input id="searchTx" oninput="renderAll()" type="text" placeholder="Search title or category..." class="px-4 py-2.5 rounded-2xl border border-slate-200 text-sm w-64 bg-white focus:outline-none focus:ring-2 focus:ring-fuchsia-400" />
+          <select id="filterType" onchange="renderAll()" class="px-4 py-2.5 rounded-2xl border border-slate-200 text-sm bg-white font-medium">
+            <option value="all">All Types</option>
+            <option value="income">Income Only</option>
+            <option value="expense">Expense Only</option>
+          </select>
+        </div>
+        <button onclick="openTxModal()" class="px-4 py-2.5 rounded-2xl text-sm font-bold text-white accent-btn">+ New Transaction</button>
+      </div>
 
-            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-rose-500 to-pink-600 shadow-lg shadow-rose-500/20">
-              <div class="flex justify-between items-start">
-                <span class="text-xs uppercase tracking-wider font-semibold text-rose-100">Total Expense</span>
-                <i data-lucide="trending-down" class="w-5 h-5 text-rose-100"></i>
-              </div>
-              <div id="kpiExpense" class="text-2xl font-extrabold mt-2">৳0</div>
-            </div>
+      <div class="bento-card rounded-3xl p-6 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-[11px] uppercase tracking-wider text-slate-400 border-b">
+            <tr>
+              <th class="py-3 pr-4">Date</th>
+              <th class="py-3 pr-4">Type</th>
+              <th class="py-3 pr-4">Title</th>
+              <th class="py-3 pr-4">Category</th>
+              <th class="py-3 pr-4">Method</th>
+              <th class="py-3 pr-4 text-right">Amount</th>
+              <th class="py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="allTxBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
 
-            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">
-              <div class="flex justify-between items-start">
-                <span class="text-xs uppercase tracking-wider font-semibold text-indigo-100">Net Profit / Loss</span>
-                <i data-lucide="scale" class="w-5 h-5 text-indigo-100"></i>
-              </div>
-              <div id="kpiProfit" class="text-2xl font-extrabold mt-2">৳0</div>
-            </div>
+    <!-- ASSETS & LIABILITIES -->
+    <section id="tab-accounts" class="hidden space-y-5">
+      <div class="flex justify-between items-center">
+        <h3 class="text-xl font-extrabold text-white">Assets & Liabilities Vault</h3>
+        <button onclick="openAccModal()" class="px-4 py-2.5 rounded-2xl text-sm font-bold text-white accent-btn">+ Add Item</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bento-card rounded-3xl p-6">
+          <h4 class="font-extrabold text-emerald-700 mb-3 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-500"></span> Assets (সম্পদ)
+          </h4>
+          <div id="assetsList" class="space-y-2.5"></div>
+        </div>
+        <div class="bento-card rounded-3xl p-6">
+          <h4 class="font-extrabold text-rose-700 mb-3 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-rose-500"></span> Liabilities (দায়)
+          </h4>
+          <div id="liabilitiesList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
 
-            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-amber-500 to-orange-600 shadow-lg shadow-amber-500/20">
-              <div class="flex justify-between items-start">
-                <span class="text-xs uppercase tracking-wider font-semibold text-amber-100">Net Equity</span>
-                <i data-lucide="gem" class="w-5 h-5 text-amber-100"></i>
-              </div>
-              <div id="kpiEquity" class="text-2xl font-extrabold mt-2">৳0</div>
-            </div>
-          </div>
+    <!-- REPORTS -->
+    <section id="tab-reports" class="hidden space-y-6">
+      <div class="flex justify-between items-center no-print">
+        <h3 class="text-xl font-extrabold text-white">Automated Financial Reports</h3>
+        <button onclick="window.print()" class="px-4 py-2.5 rounded-2xl text-sm font-bold bg-white text-slate-900 shadow flex items-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4"></i> Print Report
+        </button>
+      </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="glass-card rounded-2xl p-5 lg:col-span-2 shadow-sm">
-              <h3 class="font-bold text-slate-800 mb-4">Cashflow Overview</h3>
-              <canvas id="cashflowChart" height="120"></canvas>
-            </div>
-            <div class="glass-card rounded-2xl p-5 shadow-sm">
-              <h3 class="font-bold text-slate-800 mb-4">Assets vs Liabilities</h3>
-              <canvas id="balanceChart" height="180"></canvas>
-            </div>
-          </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bento-card rounded-3xl p-6 space-y-3.5">
+          <h4 class="text-base font-extrabold text-indigo-900 border-b pb-2.5">Profit & Loss Statement</h4>
+          <div class="flex justify-between text-sm"><span>Total Income</span><span id="repIncome" class="font-extrabold text-emerald-600">৳0</span></div>
+          <div class="flex justify-between text-sm"><span>Total Expense</span><span id="repExpense" class="font-extrabold text-rose-600">৳0</span></div>
+          <div class="flex justify-between text-base font-extrabold border-t pt-3"><span>Net Profit / Loss</span><span id="repProfit">৳0</span></div>
+        </div>
 
-          <div class="glass-card rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="font-bold text-slate-800">Recent Transactions</h3>
-              <button onclick="switchTab('transactions')" class="text-xs font-semibold text-indigo-600 hover:underline">View all</button>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-sm text-left">
-                <thead class="text-xs uppercase text-slate-500 border-b">
-                  <tr>
-                    <th class="py-2.5 pr-4">Date</th>
-                    <th class="py-2.5 pr-4">Title</th>
-                    <th class="py-2.5 pr-4">Category</th>
-                    <th class="py-2.5 pr-4">Method</th>
-                    <th class="py-2.5 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody id="recentTxBody" class="divide-y divide-slate-100"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- TRANSACTIONS -->
-        <section id="tab-transactions" class="hidden space-y-5">
-          <div class="glass-card rounded-2xl p-5 shadow-sm flex flex-wrap gap-3 items-center justify-between">
-            <div class="flex flex-wrap gap-2">
-              <input id="searchTx" oninput="renderAll()" type="text" placeholder="Search title or category..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm w-60 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              <select id="filterType" onchange="renderAll()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
-                <option value="all">All Types</option>
-                <option value="income">Income Only</option>
-                <option value="expense">Expense Only</option>
-              </select>
-            </div>
-            <button onclick="openTxModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">+ Add Transaction</button>
-          </div>
-
-          <div class="glass-card rounded-2xl p-5 shadow-sm overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead class="text-xs uppercase text-slate-500 border-b">
-                <tr>
-                  <th class="py-3 pr-4">Date</th>
-                  <th class="py-3 pr-4">Type</th>
-                  <th class="py-3 pr-4">Title</th>
-                  <th class="py-3 pr-4">Category</th>
-                  <th class="py-3 pr-4">Method</th>
-                  <th class="py-3 pr-4 text-right">Amount</th>
-                  <th class="py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody id="allTxBody" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- ASSETS & LIABILITIES -->
-        <section id="tab-accounts" class="hidden space-y-5">
-          <div class="flex justify-between items-center">
-            <h3 class="text-lg font-bold text-slate-800">Assets & Liabilities Register</h3>
-            <button onclick="openAccModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-purple-600 text-white hover:bg-purple-700">+ Add Asset / Liability</button>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="glass-card rounded-2xl p-5 shadow-sm">
-              <h4 class="font-bold text-emerald-700 mb-3 flex items-center gap-2"><i data-lucide="building-2" class="w-4 h-4"></i> Assets (সম্পদ)</h4>
-              <div id="assetsList" class="space-y-2.5"></div>
-            </div>
-            <div class="glass-card rounded-2xl p-5 shadow-sm">
-              <h4 class="font-bold text-rose-700 mb-3 flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4"></i> Liabilities (দায়)</h4>
-              <div id="liabilitiesList" class="space-y-2.5"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- REPORTS -->
-        <section id="tab-reports" class="hidden space-y-6">
-          <div class="flex justify-between items-center no-print">
-            <h3 class="text-lg font-bold text-slate-800">Automated Financial Statements</h3>
-            <button onclick="window.print()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-2">
-              <i data-lucide="printer" class="w-4 h-4"></i> Print Report
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="glass-card rounded-2xl p-6 shadow-sm space-y-3">
-              <h4 class="text-base font-extrabold text-indigo-900 border-b pb-2">Profit & Loss Statement</h4>
-              <div class="flex justify-between text-sm"><span>Total Income</span><span id="repIncome" class="font-bold text-emerald-600">৳0</span></div>
-              <div class="flex justify-between text-sm"><span>Total Expense</span><span id="repExpense" class="font-bold text-rose-600">৳0</span></div>
-              <div class="flex justify-between text-base font-extrabold border-t pt-2"><span>Net Profit / Loss</span><span id="repProfit">৳0</span></div>
-            </div>
-
-            <div class="glass-card rounded-2xl p-6 shadow-sm space-y-3">
-              <h4 class="text-base font-extrabold text-indigo-900 border-b pb-2">Balance Sheet Summary</h4>
-              <div class="flex justify-between text-sm"><span>Total Assets</span><span id="repAssets" class="font-bold text-emerald-600">৳0</span></div>
-              <div class="flex justify-between text-sm"><span>Total Liabilities</span><span id="repLiabilities" class="font-bold text-rose-600">৳0</span></div>
-              <div class="flex justify-between text-base font-extrabold border-t pt-2"><span>Owner's Equity</span><span id="repEquity" class="text-indigo-700">৳0</span></div>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
+        <div class="bento-card rounded-3xl p-6 space-y-3.5">
+          <h4 class="text-base font-extrabold text-indigo-900 border-b pb-2.5">Balance Sheet Summary</h4>
+          <div class="flex justify-between text-sm"><span>Total Assets</span><span id="repAssets" class="font-extrabold text-emerald-600">৳0</span></div>
+          <div class="flex justify-between text-sm"><span>Total Liabilities</span><span id="repLiabilities" class="font-extrabold text-rose-600">৳0</span></div>
+          <div class="flex justify-between text-base font-extrabold border-t pt-3"><span>Owner's Equity</span><span id="repEquity" class="text-indigo-700">৳0</span></div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Transaction Modal -->
-  <div id="txModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+  <div id="txModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bento-card rounded-3xl max-w-md w-full p-6 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-lg">Add Income / Expense</h3>
+        <h3 class="font-extrabold text-lg">Add Income / Expense</h3>
         <button onclick="closeTxModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form onsubmit="saveTx(event)" class="space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <select id="txType" class="px-3 py-2.5 rounded-xl border text-sm">
+          <select id="txType" class="px-3.5 py-2.5 rounded-2xl border text-sm bg-white">
             <option value="income">Income (আয়)</option>
             <option value="expense">Expense (ব্যয়)</option>
           </select>
-          <input id="txDate" type="date" required class="px-3 py-2.5 rounded-xl border text-sm" />
+          <input id="txDate" type="date" required class="px-3.5 py-2.5 rounded-2xl border text-sm bg-white" />
         </div>
-        <input id="txTitle" type="text" required placeholder="Description (e.g. Client Invoice, Office Rent)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+        <input id="txTitle" type="text" required placeholder="Description (e.g. Client Invoice, Rent)" class="w-full px-3.5 py-2.5 rounded-2xl border text-sm bg-white" />
         <div class="grid grid-cols-2 gap-3">
-          <input id="txCategory" type="text" required placeholder="Category (Sales, Salary)" class="px-3 py-2.5 rounded-xl border text-sm" />
-          <select id="txMethod" class="px-3 py-2.5 rounded-xl border text-sm">
+          <input id="txCategory" type="text" required placeholder="Category (Sales, Salary)" class="px-3.5 py-2.5 rounded-2xl border text-sm bg-white" />
+          <select id="txMethod" class="px-3.5 py-2.5 rounded-2xl border text-sm bg-white">
             <option value="Cash">Cash</option>
             <option value="Bank">Bank</option>
             <option value="bKash/Nagad">bKash/Nagad</option>
           </select>
         </div>
-        <input id="txAmount" type="number" min="1" step="0.01" required placeholder="Amount (৳)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Save Entry</button>
+        <input id="txAmount" type="number" min="1" step="0.01" required placeholder="Amount (৳)" class="w-full px-3.5 py-2.5 rounded-2xl border text-sm bg-white" />
+        <button type="submit" class="w-full py-3 rounded-2xl text-white font-bold accent-btn">Save Entry</button>
       </form>
     </div>
   </div>
 
   <!-- Asset/Liability Modal -->
-  <div id="accModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+  <div id="accModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bento-card rounded-3xl max-w-md w-full p-6 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-lg">Add Asset / Liability</h3>
+        <h3 class="font-extrabold text-lg">Add Asset / Liability</h3>
         <button onclick="closeAccModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form onsubmit="saveAcc(event)" class="space-y-3">
-        <select id="accKind" class="w-full px-3 py-2.5 rounded-xl border text-sm">
+        <select id="accKind" class="w-full px-3.5 py-2.5 rounded-2xl border text-sm bg-white">
           <option value="asset">Asset (সম্পদ)</option>
           <option value="liability">Liability (দায়)</option>
         </select>
-        <input id="accName" type="text" required placeholder="Name (e.g. Laptops, Bank Loan)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
-        <input id="accValue" type="number" min="0" step="0.01" required placeholder="Value (৳)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-600 text-white font-semibold hover:bg-purple-700">Save Item</button>
+        <input id="accName" type="text" required placeholder="Name (e.g. Laptops, Bank Loan)" class="w-full px-3.5 py-2.5 rounded-2xl border text-sm bg-white" />
+        <input id="accValue" type="number" min="0" step="0.01" required placeholder="Value (৳)" class="w-full px-3.5 py-2.5 rounded-2xl border text-sm bg-white" />
+        <button type="submit" class="w-full py-3 rounded-2xl text-white font-bold accent-btn">Save Item</button>
       </form>
     </div>
   </div>
@@ -299,11 +358,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // REPLACE WITH YOUR OWN FIREBASE CONFIG
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY",
       authDomain: "YOUR_PROJECT.firebaseapp.com",
@@ -313,39 +369,46 @@
       appId: "YOUR_APP_ID"
     };
 
-    const STORAGE_KEY = "hisabpro_local_v1";
+    const STORAGE_KEY = "hisabpro_studio_v1";
     let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
       transactions: [
-        { id: "1", type: "income", date: "2026-12-01", title: "Web Project Retainer", category: "Service", method: "Bank", amount: 85000 },
-        { id: "2", type: "expense", date: "2026-12-05", title: "Office Rent", category: "Rent", method: "Cash", amount: 22000 },
-        { id: "3", type: "expense", date: "2026-12-10", title: "Internet & Cloud", category: "Utility", method: "bKash/Nagad", amount: 4500 }
+        { id: "1", type: "income", date: "2026-12-10", title: "Enterprise Contract", category: "Sales", method: "Bank", amount: 145000 },
+        { id: "2", type: "expense", date: "2026-12-14", title: "Studio Rent", category: "Rent", method: "Cash", amount: 28000 },
+        { id: "3", type: "expense", date: "2026-12-20", title: "Campaign Ads", category: "Marketing", method: "bKash/Nagad", amount: 12000 }
       ],
       accounts: [
-        { id: "a1", kind: "asset", name: "Cash & Bank Reserve", value: 160000 },
-        { id: "a2", kind: "asset", name: "Workstations & Laptops", value: 140000 },
-        { id: "l1", kind: "liability", name: "Equipment Loan", value: 50000 }
+        { id: "a1", kind: "asset", name: "Cash & Bank Reserve", value: 240000 },
+        { id: "a2", kind: "asset", name: "MacBooks & Cameras", value: 185000 },
+        { id: "l1", kind: "liability", name: "Working Capital Loan", value: 65000 }
       ]
     };
 
     let db = null, uid = null, cashChart = null, balChart = null;
     const fmt = (n) => "৳" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
 
+    window.setTheme = (theme) => {
+      document.body.dataset.theme = theme;
+      localStorage.setItem("hisabpro_theme", theme);
+    };
+    const savedTheme = localStorage.getItem("hisabpro_theme");
+    if (savedTheme) document.body.dataset.theme = savedTheme;
+
     function saveLocal() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
     }
 
-    window.toggleSidebar = () => document.getElementById("sidebar").classList.toggle("-translate-x-full");
     window.switchTab = (tab) => {
-      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
-      document.getElementById("tab-" + tab).classList.remove("hidden");
-      document.querySelectorAll(".nav-btn").forEach(b => {
-        const active = b.dataset.tab === tab;
-        b.classList.toggle("bg-white/15", active);
-        b.classList.toggle("text-white", active);
+      document.querySelectorAll("main > section, body > div > section").forEach(s => {
+        if (s.id?.startsWith("tab-")) s.classList.add("hidden");
       });
-      document.getElementById("pageTitle").textContent = tab.charAt(0).toUpperCase() + tab.slice(1);
-      document.getElementById("sidebar").classList.add("-translate-x-full");
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".nav-pill").forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.classList.toggle("pill-active", active);
+        b.classList.toggle("bento-card", !active);
+        b.classList.toggle("text-slate-700", !active);
+      });
     };
 
     window.openTxModal = () => {
@@ -366,12 +429,8 @@
         method: document.getElementById("txMethod").value,
         amount: Number(document.getElementById("txAmount").value)
       };
-      if (db && uid) {
-        await addDoc(collection(db, "users", uid, "transactions"), item);
-      } else {
-        state.transactions.unshift({ id: String(Date.now()), ...item });
-        saveLocal();
-      }
+      if (db && uid) await addDoc(collection(db, "users", uid, "transactions"), item);
+      else { state.transactions.unshift({ id: String(Date.now()), ...item }); saveLocal(); }
       e.target.reset();
       closeTxModal();
     };
@@ -383,12 +442,8 @@
         name: document.getElementById("accName").value.trim(),
         value: Number(document.getElementById("accValue").value)
       };
-      if (db && uid) {
-        await addDoc(collection(db, "users", uid, "accounts"), item);
-      } else {
-        state.accounts.push({ id: String(Date.now()), ...item });
-        saveLocal();
-      }
+      if (db && uid) await addDoc(collection(db, "users", uid, "accounts"), item);
+      else { state.accounts.push({ id: String(Date.now()), ...item }); saveLocal(); }
       e.target.reset();
       closeAccModal();
     };
@@ -409,37 +464,38 @@
       const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      a.download = "hisabpro-transactions.csv";
+      a.download = "hisabpro-studio.csv";
       a.click();
     };
 
+    const methodBadge = (m) => {
+      if (m === "Bank") return "bg-sky-100 text-sky-700";
+      if (m === "bKash/Nagad") return "bg-pink-100 text-pink-700";
+      return "bg-amber-100 text-amber-800";
+    };
+
     function renderCharts(income, expense, assets, liabilities) {
-      const cCtx = document.getElementById("cashflowChart");
-      const bCtx = document.getElementById("balanceChart");
       if (cashChart) cashChart.destroy();
       if (balChart) balChart.destroy();
 
-      cashChart = new Chart(cCtx, {
+      cashChart = new Chart(document.getElementById("cashflowChart"), {
         type: "bar",
         data: {
           labels: ["Income", "Expense", "Net Profit"],
           datasets: [{
             data: [income, expense, Math.max(0, income - expense)],
-            backgroundColor: ["#10b981", "#f43f5e", "#6366f1"],
-            borderRadius: 10
+            backgroundColor: ["#10b981", "#f43f5e", "#8b5cf6"],
+            borderRadius: 14
           }]
         },
         options: { plugins: { legend: { display: false } } }
       });
 
-      balChart = new Chart(bCtx, {
+      balChart = new Chart(document.getElementById("balanceChart"), {
         type: "doughnut",
         data: {
           labels: ["Assets", "Liabilities"],
-          datasets: [{
-            data: [assets, liabilities],
-            backgroundColor: ["#f59e0b", "#ef4444"]
-          }]
+          datasets: [{ data: [assets, liabilities], backgroundColor: ["#06b6d4", "#ec4899"] }]
         }
       });
     }
@@ -464,16 +520,13 @@
       document.getElementById("repLiabilities").textContent = fmt(liabilities);
       document.getElementById("repEquity").textContent = fmt(equity);
 
-      const recent = state.transactions.slice(0, 5);
-      document.getElementById("recentTxBody").innerHTML = recent.map(t => `
+      document.getElementById("recentTxBody").innerHTML = state.transactions.slice(0, 5).map(t => `
         <tr>
-          <td class="py-2.5 pr-4 text-slate-500">${t.date}</td>
-          <td class="py-2.5 pr-4 font-semibold">${t.title}</td>
-          <td class="py-2.5 pr-4"><span class="px-2.5 py-1 rounded-full text-xs bg-indigo-50 text-indigo-700">${t.category}</span></td>
-          <td class="py-2.5 pr-4 text-xs text-slate-600">${t.method}</td>
-          <td class="py-2.5 text-right font-bold ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}">
-            ${t.type === "income" ? "+" : "-"}${fmt(t.amount)}
-          </td>
+          <td class="py-3 pr-4 text-slate-500">${t.date}</td>
+          <td class="py-3 pr-4 font-bold text-slate-900">${t.title}</td>
+          <td class="py-3 pr-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-700">${t.category}</span></td>
+          <td class="py-3 pr-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${methodBadge(t.method)}">${t.method}</span></td>
+          <td class="py-3 text-right font-extrabold ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}">${t.type === "income" ? "+" : "-"}${fmt(t.amount)}</td>
         </tr>
       `).join("");
 
@@ -486,24 +539,24 @@
 
       document.getElementById("allTxBody").innerHTML = filtered.map(t => `
         <tr>
-          <td class="py-2.5 pr-4 text-slate-500">${t.date}</td>
-          <td class="py-2.5 pr-4"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${t.type === "income" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}">${t.type}</span></td>
-          <td class="py-2.5 pr-4 font-semibold">${t.title}</td>
-          <td class="py-2.5 pr-4">${t.category}</td>
-          <td class="py-2.5 pr-4">${t.method}</td>
-          <td class="py-2.5 pr-4 text-right font-bold ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}">${fmt(t.amount)}</td>
-          <td class="py-2.5 text-right"><button onclick="deleteTx('${t.id}')" class="text-rose-500 hover:underline text-xs">Delete</button></td>
+          <td class="py-3 pr-4 text-slate-500">${t.date}</td>
+          <td class="py-3 pr-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${t.type === "income" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}">${t.type}</span></td>
+          <td class="py-3 pr-4 font-bold">${t.title}</td>
+          <td class="py-3 pr-4">${t.category}</td>
+          <td class="py-3 pr-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${methodBadge(t.method)}">${t.method}</span></td>
+          <td class="py-3 pr-4 text-right font-extrabold ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}">${fmt(t.amount)}</td>
+          <td class="py-3 text-right"><button onclick="deleteTx('${t.id}')" class="text-rose-600 hover:underline text-xs font-bold">Delete</button></td>
         </tr>
       `).join("");
 
       const renderAcc = (kind, elId) => {
         const items = state.accounts.filter(a => a.kind === kind);
         document.getElementById(elId).innerHTML = items.map(a => `
-          <div class="flex justify-between items-center p-3 rounded-xl bg-slate-50 border">
-            <span class="font-medium text-sm">${a.name}</span>
+          <div class="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/70">
+            <span class="font-semibold text-sm">${a.name}</span>
             <div class="flex items-center gap-3">
-              <span class="font-bold text-sm">${fmt(a.value)}</span>
-              <button onclick="deleteAcc('${a.id}')" class="text-xs text-rose-500 hover:underline">Del</button>
+              <span class="font-extrabold text-sm">${fmt(a.value)}</span>
+              <button onclick="deleteAcc('${a.id}')" class="text-xs font-bold text-rose-600 hover:underline">Del</button>
             </div>
           </div>
         `).join("") || `<p class="text-xs text-slate-400">No entries yet.</p>`;
@@ -515,7 +568,6 @@
       lucide.createIcons();
     }
 
-    // Init Firebase if configured
     if (!firebaseConfig.apiKey.startsWith("YOUR_")) {
       try {
         const app = initializeApp(firebaseConfig);
@@ -525,9 +577,8 @@
         onAuthStateChanged(auth, (user) => {
           if (!user) return;
           uid = user.uid;
-          document.getElementById("dbDot").className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
-          document.getElementById("dbStatus").textContent = "Firebase Connected";
-
+          document.getElementById("dbDot").className = "w-2 h-2 rounded-full bg-emerald-400";
+          document.getElementById("dbStatus").textContent = "Firebase Synced";
           onSnapshot(query(collection(db, "users", uid, "transactions"), orderBy("date", "desc")), (snap) => {
             state.transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             renderAll();
@@ -541,7 +592,7 @@
         document.getElementById("dbStatus").textContent = "Local Mode";
       }
     } else {
-      document.getElementById("dbStatus").textContent = "Local Demo Mode";
+      document.getElementById("dbStatus").textContent = "Demo Mode";
     }
 
     renderAll();
