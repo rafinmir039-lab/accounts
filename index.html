@@ -9,80 +9,1267 @@
 <body>
 
   <!-- Login / Signup Section -->
-  <div id="auth-section" class="container auth-box">
-    <h2>Accounts Login</h2>
-    <p id="auth-error" class="error-msg"></p>
-    <input type="email" id="email" placeholder="Email Address" required>
-    <input type="password" id="password" placeholder="Password (min 6 chars)" required>
-    <div class="btn-group">
-      <button id="login-btn" class="btn primary">Login</button>
-      <button id="signup-btn" class="btn secondary">Sign Up</button>
-    </div>
-  </div>
-
-  <!-- Main Dashboard Section (Hidden until logged in) -->
-  <div id="app-section" class="container hidden">
-    <header>
-      <div>
-        <h2>My Accounts</h2>
-        <span id="user-email" class="user-tag"></span>
+  <div id="auth-section" class="auth-wrapper">
+    <form id="auth-form" class="auth-box">
+      <div class="auth-brand">
+        <div class="brand-badge" aria-hidden="true">৳</div>
+        <div>
+          <h2>Accounts Login</h2>
+          <p class="auth-subtitle">Manage income, expense, sales, courier &amp; banks</p>
+        </div>
       </div>
-      <button id="logout-btn" class="btn danger">Logout</button>
-    </header>
-
-    <!-- Summary Cards -->
-    <div class="summary-grid">
-      <div class="card balance">
-        <h4>Total Balance</h4>
-        <h3 id="total-balance">৳ 0.00</h3>
-      </div>
-      <div class="card income">
-        <h4>Total Income</h4>
-        <h3 id="total-income">৳ 0.00</h3>
-      </div>
-      <div class="card expense">
-        <h4>Total Expense</h4>
-        <h3 id="total-expense">৳ 0.00</h3>
-      </div>
-    </div>
-
-    <!-- Add Transaction Form -->
-    <form id="transaction-form" class="form-card">
-      <h3>Add New Entry</h3>
-      <div class="form-row">
-        <input type="text" id="title" placeholder="Description (e.g. Salary, Rent)" required>
-        <input type="number" id="amount" placeholder="Amount" step="0.01" required>
-      </div>
-      <div class="form-row">
-        <select id="type" required>
-          <option value="income">Income (+)</option>
-          <option value="expense">Expense (-)</option>
-        </select>
-        <input type="text" id="category" placeholder="Category (e.g. Food, Business)" required>
-        <button type="submit" class="btn primary">Save</button>
+      <p id="auth-error" class="error-msg" role="alert"></p>
+      <label class="sr-only" for="email">Email Address</label>
+      <input type="email" id="email" placeholder="Email Address" autocomplete="email" required>
+      <label class="sr-only" for="password">Password</label>
+      <input type="password" id="password" placeholder="Password (min 6 chars)" autocomplete="current-password" required>
+      <div class="btn-group">
+        <button type="submit" id="login-btn" class="btn primary">Login</button>
+        <button type="button" id="signup-btn" class="btn secondary">Sign Up</button>
       </div>
     </form>
+  </div>
 
-    <!-- Transactions Table -->
-    <div class="table-container">
-      <h3>Recent Transactions</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Description</th>
-            <th>Category</th>
-            <th>Type</th>
-            <th>Amount</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody id="transaction-list">
-          <!-- Data will load here from Firebase -->
-        </tbody>
-      </table>
+  <!-- Main App Shell (Hidden until logged in) -->
+  <div id="app-section" class="app-shell hidden">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Sidebar navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-logo" aria-hidden="true">৳</div>
+          <div class="brand-text">
+            <strong id="sidebar-brand-name">My Accounts</strong>
+            <span id="sidebar-brand-sub">Accounts &amp; Ledger</span>
+          </div>
+        </div>
+        <button type="button" id="sidebar-collapse-btn" class="icon-btn desktop-only" title="Toggle compact sidebar" aria-label="Toggle compact sidebar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+        </button>
+        <button type="button" id="sidebar-close-btn" class="icon-btn mobile-only" title="Close menu" aria-label="Close sidebar menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Primary modules">
+        <button type="button" class="nav-item active" data-view="dashboard" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1"/>
+            <rect x="14" y="3" width="7" height="5" rx="1"/>
+            <rect x="14" y="12" width="7" height="9" rx="1"/>
+            <rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          <span class="nav-label">Dashboard</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="expense">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19V5"/>
+            <path d="M5 12l7 7 7-7"/>
+          </svg>
+          <span class="nav-label">Expense</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="ledger">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            <path d="M8 7h8M8 11h8"/>
+          </svg>
+          <span class="nav-label">Ledger</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="income">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14"/>
+            <path d="M19 12l-7-7-7 7"/>
+          </svg>
+          <span class="nav-label">Income</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="courier">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="1" y="3" width="15" height="13" rx="1"/>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+            <circle cx="5.5" cy="18.5" r="2.5"/>
+            <circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+          <span class="nav-label">Courier</span>
+          <span id="badge-courier" class="nav-badge hidden">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="sale">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"/>
+            <circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+          </svg>
+          <span class="nav-label">Sale</span>
+          <span id="badge-sale" class="nav-badge warn hidden">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="report">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+          <span class="nav-label">Report</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="bank">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 21h18"/>
+            <path d="M3 10h18"/>
+            <path d="M5 6l7-3 7 3"/>
+            <path d="M4 10v11M9 10v11M15 10v11M20 10v11"/>
+          </svg>
+          <span class="nav-label">Bank</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="mobile-bank">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="2"/>
+            <line x1="12" y1="18" x2="12.01" y2="18"/>
+          </svg>
+          <span class="nav-label">Mobile Bank</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="setting">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="nav-label">Setting</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div id="sidebar-user-avatar" class="user-avatar" aria-hidden="true">U</div>
+          <div class="user-meta">
+            <span class="user-role">Signed in</span>
+            <span id="user-email" class="user-tag"></span>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn danger logout-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span class="logout-label">Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div>
+            <h1 id="page-title">Dashboard</h1>
+            <p id="page-subtitle" class="page-subtitle">Financial overview &amp; quick entry</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="topbar-balance-pill">
+            <span>Net Balance</span>
+            <strong id="topbar-balance">৳ 0.00</strong>
+          </div>
+          <button type="button" class="btn soft-income btn-sm" data-nav="income">+ Income</button>
+          <button type="button" class="btn soft-expense btn-sm" data-nav="expense">+ Expense</button>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content">
+
+        <!-- 1. DASHBOARD VIEW -->
+        <section id="view-dashboard" class="view-panel active">
+          <div class="summary-grid cols-4">
+            <div class="card balance">
+              <h4>Total Balance</h4>
+              <h3 id="total-balance">৳ 0.00</h3>
+              <p id="dash-balance-note" class="card-meta">Cash + Bank + Mobile Bank</p>
+            </div>
+            <div class="card income">
+              <h4>Total Income</h4>
+              <h3 id="total-income">৳ 0.00</h3>
+              <p id="dash-income-note" class="card-meta">This month: ৳ 0.00</p>
+            </div>
+            <div class="card expense">
+              <h4>Total Expense</h4>
+              <h3 id="total-expense">৳ 0.00</h3>
+              <p id="dash-expense-note" class="card-meta">This month: ৳ 0.00</p>
+            </div>
+            <div class="card accent">
+              <h4>Sales &amp; Courier</h4>
+              <h3 id="dash-sales-total">৳ 0.00</h3>
+              <p id="dash-courier-note" class="card-meta">0 pending parcels</p>
+            </div>
+          </div>
+
+          <div class="channel-strip">
+            <div class="channel-pill">
+              <span class="dot cash"></span>
+              <span>Cash in Hand</span>
+              <strong id="dash-cash-balance">৳ 0.00</strong>
+            </div>
+            <div class="channel-pill clickable" data-nav="bank">
+              <span class="dot bank"></span>
+              <span>Bank Accounts</span>
+              <strong id="dash-bank-balance">৳ 0.00</strong>
+            </div>
+            <div class="channel-pill clickable" data-nav="mobile-bank">
+              <span class="dot mfs"></span>
+              <span>Mobile Bank</span>
+              <strong id="dash-mobile-balance">৳ 0.00</strong>
+            </div>
+          </div>
+
+          <form id="transaction-form" class="form-card">
+            <div class="card-head">
+              <h3>Quick Add Entry</h3>
+              <span class="hint">Fast income or expense entry</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="title">Description</label>
+                <input type="text" id="title" placeholder="Description (e.g. Salary, Rent)" required>
+              </div>
+              <div class="field">
+                <label for="amount">Amount</label>
+                <input type="number" id="amount" placeholder="0.00" step="0.01" min="0.01" required>
+              </div>
+              <div class="field">
+                <label for="type">Type</label>
+                <select id="type" required>
+                  <option value="income">Income (+)</option>
+                  <option value="expense">Expense (-)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="category">Category</label>
+                <input type="text" id="category" list="income-categories" placeholder="Category (e.g. Food, Business)" required>
+              </div>
+              <div class="field">
+                <label for="tx-date">Date</label>
+                <input type="date" id="tx-date" required>
+              </div>
+              <div class="field">
+                <label for="tx-channel">Payment Channel</label>
+                <select id="tx-channel">
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Account</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+              </div>
+              <div class="field hidden" id="tx-account-wrap">
+                <label for="tx-account">Select Account</label>
+                <select id="tx-account"></select>
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn primary">Save Entry</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="table-container">
+            <div class="card-head">
+              <h3>Recent Transactions</h3>
+              <button type="button" class="btn secondary btn-sm" data-nav="ledger">View Full Ledger</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Channel</th>
+                  <th>Type</th>
+                  <th class="num">Amount</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="transaction-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 2. EXPENSE VIEW -->
+        <section id="view-expense" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card expense">
+              <h4>Total Expense</h4>
+              <h3 id="exp-total">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>This Month</h4>
+              <h3 id="exp-month">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Today</h4>
+              <h3 id="exp-today">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Total Entries</h4>
+              <h3 id="exp-count">0</h3>
+            </div>
+          </div>
+
+          <form id="expense-form" class="form-card">
+            <div class="card-head">
+              <h3>Add New Expense</h3>
+              <span class="hint">Track business or personal spending</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="exp-title">Description</label>
+                <input type="text" id="exp-title" placeholder="e.g. Shop Rent, Electricity Bill" required>
+              </div>
+              <div class="field">
+                <label for="exp-amount">Amount</label>
+                <input type="number" id="exp-amount" placeholder="0.00" step="0.01" min="0.01" required>
+              </div>
+              <div class="field">
+                <label for="exp-category">Category</label>
+                <input type="text" id="exp-category" list="expense-categories" placeholder="e.g. Rent, Utilities" required>
+              </div>
+              <div class="field">
+                <label for="exp-date">Date</label>
+                <input type="date" id="exp-date" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="exp-channel">Paid From</label>
+                <select id="exp-channel">
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Account</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+              </div>
+              <div class="field hidden" id="exp-account-wrap">
+                <label for="exp-account">Select Account</label>
+                <select id="exp-account"></select>
+              </div>
+              <div class="field field-wide">
+                <label for="exp-note">Note (Optional)</label>
+                <input type="text" id="exp-note" placeholder="Voucher no, supplier, etc.">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn danger">Add Expense</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="table-container">
+            <div class="toolbar">
+              <h3>Expense History</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="exp-search" placeholder="Search expense...">
+                <select id="exp-filter-channel">
+                  <option value="all">All Channels</option>
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+                <span class="pill-total" id="exp-filtered-total">৳ 0.00</span>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Channel</th>
+                  <th>Note</th>
+                  <th class="num">Amount</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="expense-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. LEDGER VIEW -->
+        <section id="view-ledger" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card">
+              <h4>Opening Balances</h4>
+              <h3 id="led-opening">৳ 0.00</h3>
+            </div>
+            <div class="card income">
+              <h4>Total Credit (+)</h4>
+              <h3 id="led-credit">৳ 0.00</h3>
+            </div>
+            <div class="card expense">
+              <h4>Total Debit (-)</h4>
+              <h3 id="led-debit">৳ 0.00</h3>
+            </div>
+            <div class="card balance">
+              <h4>Closing Balance</h4>
+              <h3 id="led-closing">৳ 0.00</h3>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <div class="toolbar">
+              <h3>General Account Ledger</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="led-search" placeholder="Search ledger...">
+                <select id="led-module">
+                  <option value="all">All Modules</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                  <option value="sale">Sale</option>
+                  <option value="courier">Courier</option>
+                  <option value="bank">Bank</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+                <select id="led-channel">
+                  <option value="all">All Channels</option>
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+                <input type="date" id="led-from" title="From date">
+                <input type="date" id="led-to" title="To date">
+                <button type="button" id="led-reset-btn" class="btn secondary btn-sm">Reset</button>
+                <button type="button" id="led-export-btn" class="btn primary btn-sm">Export CSV</button>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Particulars</th>
+                  <th>Module / Category</th>
+                  <th>Channel</th>
+                  <th class="num">Debit (-)</th>
+                  <th class="num">Credit (+)</th>
+                  <th class="num">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 4. INCOME VIEW -->
+        <section id="view-income" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card income">
+              <h4>Total Income</h4>
+              <h3 id="inc-total">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>This Month</h4>
+              <h3 id="inc-month">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Today</h4>
+              <h3 id="inc-today">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Total Entries</h4>
+              <h3 id="inc-count">0</h3>
+            </div>
+          </div>
+
+          <form id="income-form" class="form-card">
+            <div class="card-head">
+              <h3>Add New Income</h3>
+              <span class="hint">Record salary, business revenue, or deposits</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="inc-title">Description</label>
+                <input type="text" id="inc-title" placeholder="e.g. Client Payment, Salary" required>
+              </div>
+              <div class="field">
+                <label for="inc-amount">Amount</label>
+                <input type="number" id="inc-amount" placeholder="0.00" step="0.01" min="0.01" required>
+              </div>
+              <div class="field">
+                <label for="inc-category">Category</label>
+                <input type="text" id="inc-category" list="income-categories" placeholder="e.g. Business, Salary" required>
+              </div>
+              <div class="field">
+                <label for="inc-date">Date</label>
+                <input type="date" id="inc-date" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="inc-channel">Receive Into</label>
+                <select id="inc-channel">
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Account</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+              </div>
+              <div class="field hidden" id="inc-account-wrap">
+                <label for="inc-account">Select Account</label>
+                <select id="inc-account"></select>
+              </div>
+              <div class="field field-wide">
+                <label for="inc-note">Note (Optional)</label>
+                <input type="text" id="inc-note" placeholder="Invoice no, payer, etc.">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn success">Add Income</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="table-container">
+            <div class="toolbar">
+              <h3>Income History</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="inc-search" placeholder="Search income...">
+                <select id="inc-filter-channel">
+                  <option value="all">All Channels</option>
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+                <span class="pill-total" id="inc-filtered-total">৳ 0.00</span>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Channel</th>
+                  <th>Note</th>
+                  <th class="num">Amount</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="income-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. COURIER VIEW -->
+        <section id="view-courier" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card">
+              <h4>Total Parcels</h4>
+              <h3 id="cour-total-count">0</h3>
+            </div>
+            <div class="card accent">
+              <h4>Pending / In Transit COD</h4>
+              <h3 id="cour-pending-cod">৳ 0.00</h3>
+            </div>
+            <div class="card income">
+              <h4>Delivered COD</h4>
+              <h3 id="cour-delivered-cod">৳ 0.00</h3>
+            </div>
+            <div class="card expense">
+              <h4>Delivery Charges</h4>
+              <h3 id="cour-total-charge">৳ 0.00</h3>
+            </div>
+          </div>
+
+          <form id="courier-form" class="form-card">
+            <div class="card-head">
+              <h3>Add Courier / Parcel Booking</h3>
+              <span class="hint">Track COD parcels &amp; delivery charges</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="cour-customer">Customer Name</label>
+                <input type="text" id="cour-customer" placeholder="Customer full name" required>
+              </div>
+              <div class="field">
+                <label for="cour-phone">Phone Number</label>
+                <input type="text" id="cour-phone" placeholder="01XXXXXXXXX" required>
+              </div>
+              <div class="field">
+                <label for="cour-service">Courier Service</label>
+                <select id="cour-service">
+                  <option value="Steadfast">Steadfast</option>
+                  <option value="Pathao">Pathao</option>
+                  <option value="RedX">RedX</option>
+                  <option value="Sundarban">Sundarban</option>
+                  <option value="SA Paribahan">SA Paribahan</option>
+                  <option value="Paperfly">Paperfly</option>
+                  <option value="eCourier">eCourier</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cour-tracking">Tracking / Consignment ID</label>
+                <input type="text" id="cour-tracking" placeholder="e.g. SF-102938">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="cour-cod">COD Amount</label>
+                <input type="number" id="cour-cod" placeholder="0.00" step="0.01" min="0" required>
+              </div>
+              <div class="field">
+                <label for="cour-charge">Delivery Charge</label>
+                <input type="number" id="cour-charge" placeholder="0.00" step="0.01" min="0" value="0">
+              </div>
+              <div class="field">
+                <label for="cour-status">Status</label>
+                <select id="cour-status">
+                  <option value="pending">Pending</option>
+                  <option value="in_transit">In Transit</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="returned">Returned</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cour-date">Booking Date</label>
+                <input type="date" id="cour-date" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="cour-channel">Settlement Channel</label>
+                <select id="cour-channel">
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Account</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+              </div>
+              <div class="field hidden" id="cour-account-wrap">
+                <label for="cour-account">Select Account</label>
+                <select id="cour-account"></select>
+              </div>
+              <div class="field field-wide">
+                <label for="cour-address">Delivery Address / Note</label>
+                <input type="text" id="cour-address" placeholder="Area, district, or parcel note">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn primary">Save Parcel</button>
+              </div>
+            </div>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cour-sync" checked>
+              <span>When Delivered, automatically count COD as Income and Delivery Charge as Expense in Ledger &amp; Balance</span>
+            </label>
+          </form>
+
+          <div class="table-container">
+            <div class="toolbar">
+              <h3>Courier Shipments</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="cour-search" placeholder="Search customer, phone, tracking...">
+                <select id="cour-filter-status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="in_transit">In Transit</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="returned">Returned</option>
+                </select>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th>Courier &amp; Tracking</th>
+                  <th class="num">COD</th>
+                  <th class="num">Charge</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="courier-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 6. SALE VIEW -->
+        <section id="view-sale" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card accent">
+              <h4>Total Sales</h4>
+              <h3 id="sale-total-amount">৳ 0.00</h3>
+            </div>
+            <div class="card income">
+              <h4>Collected (Paid)</h4>
+              <h3 id="sale-total-paid">৳ 0.00</h3>
+            </div>
+            <div class="card expense">
+              <h4>Customer Due</h4>
+              <h3 id="sale-total-due">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Total Invoices</h4>
+              <h3 id="sale-count">0</h3>
+            </div>
+          </div>
+
+          <form id="sale-form" class="form-card">
+            <div class="card-head">
+              <h3>Create New Sale</h3>
+              <div class="sale-preview-badges">
+                <span>Total: <strong id="sale-preview-total">৳ 0.00</strong></span>
+                <span>Due: <strong id="sale-preview-due">৳ 0.00</strong></span>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="sale-customer">Customer Name</label>
+                <input type="text" id="sale-customer" placeholder="Walk-in or customer name" required>
+              </div>
+              <div class="field">
+                <label for="sale-phone">Phone (Optional)</label>
+                <input type="text" id="sale-phone" placeholder="01XXXXXXXXX">
+              </div>
+              <div class="field field-wide">
+                <label for="sale-item">Product / Service</label>
+                <input type="text" id="sale-item" placeholder="e.g. T-Shirt Pack, Design Service" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="sale-qty">Qty</label>
+                <input type="number" id="sale-qty" min="1" step="1" value="1" required>
+              </div>
+              <div class="field">
+                <label for="sale-price">Unit Price</label>
+                <input type="number" id="sale-price" min="0" step="0.01" placeholder="0.00" required>
+              </div>
+              <div class="field">
+                <label for="sale-discount">Discount</label>
+                <input type="number" id="sale-discount" min="0" step="0.01" value="0">
+              </div>
+              <div class="field">
+                <label for="sale-paid">Paid Amount</label>
+                <div class="inline-input-btn">
+                  <input type="number" id="sale-paid" min="0" step="0.01" placeholder="0.00" required>
+                  <button type="button" id="sale-fill-paid-btn" class="btn secondary btn-sm">Full</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="sale-date">Sale Date</label>
+                <input type="date" id="sale-date" required>
+              </div>
+              <div class="field">
+                <label for="sale-channel">Payment Channel</label>
+                <select id="sale-channel">
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Account</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+              </div>
+              <div class="field hidden" id="sale-account-wrap">
+                <label for="sale-account">Select Account</label>
+                <select id="sale-account"></select>
+              </div>
+              <div class="field">
+                <label for="sale-note">Note (Optional)</label>
+                <input type="text" id="sale-note" placeholder="Invoice / remarks">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn primary">Record Sale</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="table-container">
+            <div class="toolbar">
+              <h3>Sales Register</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="sale-search" placeholder="Search customer or item...">
+                <select id="sale-filter-status">
+                  <option value="all">All Statuses</option>
+                  <option value="paid">Paid</option>
+                  <option value="partial">Partial</option>
+                  <option value="due">Due</option>
+                </select>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th>Item</th>
+                  <th class="num">Total</th>
+                  <th class="num">Paid</th>
+                  <th class="num">Due</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="sale-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 7. REPORT VIEW -->
+        <section id="view-report" class="view-panel">
+          <div class="form-card report-controls">
+            <div class="toolbar">
+              <div>
+                <h3>Financial Reports &amp; Summary</h3>
+                <p class="hint">Analyze profit/loss, category breakdown &amp; payment channels</p>
+              </div>
+              <div class="toolbar-controls">
+                <select id="rep-period">
+                  <option value="all" selected>All Time</option>
+                  <option value="today">Today</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="month">This Month</option>
+                  <option value="last_month">Last Month</option>
+                  <option value="custom">Custom Range</option>
+                </select>
+                <input type="date" id="rep-from" class="hidden">
+                <input type="date" id="rep-to" class="hidden">
+                <button type="button" id="rep-export-btn" class="btn secondary btn-sm">Export CSV</button>
+                <button type="button" id="rep-print-btn" class="btn primary btn-sm">Print Report</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-grid cols-4">
+            <div class="card income">
+              <h4>Period Income</h4>
+              <h3 id="rep-income">৳ 0.00</h3>
+            </div>
+            <div class="card expense">
+              <h4>Period Expense</h4>
+              <h3 id="rep-expense">৳ 0.00</h3>
+            </div>
+            <div class="card balance">
+              <h4>Net Profit / Surplus</h4>
+              <h3 id="rep-net">৳ 0.00</h3>
+            </div>
+            <div class="card accent">
+              <h4>Savings / Margin</h4>
+              <h3 id="rep-margin">0%</h3>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card report-card">
+              <h3>Income by Category</h3>
+              <div id="rep-income-cats" class="bar-list"></div>
+            </div>
+            <div class="card report-card">
+              <h3>Expense by Category</h3>
+              <div id="rep-expense-cats" class="bar-list"></div>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card report-card">
+              <h3>Module Summary (Selected Period)</h3>
+              <div id="rep-module-summary" class="kv-list"></div>
+            </div>
+            <div class="card report-card">
+              <h3>Channel Cashflow (Selected Period)</h3>
+              <div id="rep-channel-summary" class="kv-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. BANK VIEW -->
+        <section id="view-bank" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card balance">
+              <h4>Total Bank Balance</h4>
+              <h3 id="bank-total-balance">৳ 0.00</h3>
+            </div>
+            <div class="card income">
+              <h4>Bank Deposits / In</h4>
+              <h3 id="bank-total-in">৳ 0.00</h3>
+            </div>
+            <div class="card expense">
+              <h4>Bank Withdrawals / Out</h4>
+              <h3 id="bank-total-out">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Bank Accounts</h4>
+              <h3 id="bank-account-count">0</h3>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <form id="bank-account-form" class="form-card">
+              <div class="card-head">
+                <h3>Add Bank Account</h3>
+                <span class="hint">Manage bank balances</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="bank-acc-name">Bank Name</label>
+                  <input type="text" id="bank-acc-name" placeholder="e.g. Dutch-Bangla, BRAC, Islami Bank" required>
+                </div>
+                <div class="field">
+                  <label for="bank-acc-holder">Account Label / Title</label>
+                  <input type="text" id="bank-acc-holder" placeholder="e.g. Business Current" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="bank-acc-number">Account No (Last 4 or Full)</label>
+                  <input type="text" id="bank-acc-number" placeholder="e.g. ****4821">
+                </div>
+                <div class="field">
+                  <label for="bank-acc-opening">Opening Balance</label>
+                  <input type="number" id="bank-acc-opening" step="0.01" value="0" required>
+                </div>
+                <div class="field field-action">
+                  <button type="submit" class="btn primary">Add Bank</button>
+                </div>
+              </div>
+            </form>
+
+            <form id="bank-tx-form" class="form-card">
+              <div class="card-head">
+                <h3>Bank Deposit / Withdraw / Transfer</h3>
+                <span class="hint">Update bank balance &amp; ledger</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="bank-tx-account">Bank Account</label>
+                  <select id="bank-tx-account" required></select>
+                </div>
+                <div class="field">
+                  <label for="bank-tx-action">Transaction Type</label>
+                  <select id="bank-tx-action">
+                    <option value="deposit_income">Deposit (Income +)</option>
+                    <option value="withdraw_expense">Withdraw / Payment (Expense -)</option>
+                    <option value="transfer_cash_to_bank">Transfer: Cash → Bank</option>
+                    <option value="transfer_bank_to_cash">Transfer: Bank → Cash</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="bank-tx-amount">Amount</label>
+                  <input type="number" id="bank-tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                </div>
+                <div class="field">
+                  <label for="bank-tx-charge">Fee / Charge</label>
+                  <input type="number" id="bank-tx-charge" step="0.01" min="0" value="0">
+                </div>
+                <div class="field">
+                  <label for="bank-tx-date">Date</label>
+                  <input type="date" id="bank-tx-date" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field field-wide">
+                  <label for="bank-tx-title">Description / Ref</label>
+                  <input type="text" id="bank-tx-title" placeholder="e.g. Cheque deposit, EFT transfer" required>
+                </div>
+                <div class="field field-action">
+                  <button type="submit" class="btn primary">Save Bank Tx</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div id="bank-accounts-grid" class="account-cards-grid"></div>
+
+          <div class="table-container">
+            <div class="card-head">
+              <h3>Bank Transactions</h3>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Bank Account</th>
+                  <th>Description</th>
+                  <th>Type</th>
+                  <th class="num">Amount</th>
+                  <th class="num">Charge</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="bank-tx-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 9. MOBILE BANK VIEW -->
+        <section id="view-mobile-bank" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card mfs">
+              <h4>Total Mobile Bank Balance</h4>
+              <h3 id="mfs-total-balance">৳ 0.00</h3>
+            </div>
+            <div class="card income">
+              <h4>Total Cash In / Received</h4>
+              <h3 id="mfs-total-in">৳ 0.00</h3>
+            </div>
+            <div class="card expense">
+              <h4>Total Cash Out / Paid</h4>
+              <h3 id="mfs-total-out">৳ 0.00</h3>
+            </div>
+            <div class="card">
+              <h4>Active Wallets</h4>
+              <h3 id="mfs-account-count">0</h3>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <form id="mfs-account-form" class="form-card">
+              <div class="card-head">
+                <h3>Add Mobile Bank Wallet</h3>
+                <span class="hint">bKash, Nagad, Rocket, Upay, etc.</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="mfs-provider">Provider</label>
+                  <select id="mfs-provider">
+                    <option value="bKash">bKash</option>
+                    <option value="Nagad">Nagad</option>
+                    <option value="Rocket">Rocket</option>
+                    <option value="Upay">Upay</option>
+                    <option value="CellFin">CellFin</option>
+                    <option value="mCash">mCash</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mfs-type">Wallet Type</label>
+                  <select id="mfs-type">
+                    <option value="Personal">Personal</option>
+                    <option value="Merchant">Merchant</option>
+                    <option value="Agent">Agent</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="mfs-number">Mobile Number</label>
+                  <input type="text" id="mfs-number" placeholder="01XXXXXXXXX" required>
+                </div>
+                <div class="field">
+                  <label for="mfs-label">Label (Optional)</label>
+                  <input type="text" id="mfs-label" placeholder="e.g. Shop bKash">
+                </div>
+                <div class="field">
+                  <label for="mfs-opening">Opening Balance</label>
+                  <input type="number" id="mfs-opening" step="0.01" value="0" required>
+                </div>
+                <div class="field field-action">
+                  <button type="submit" class="btn primary">Add Wallet</button>
+                </div>
+              </div>
+            </form>
+
+            <form id="mfs-tx-form" class="form-card">
+              <div class="card-head">
+                <h3>Mobile Bank Transaction</h3>
+                <span class="hint">Cash In, Cash Out, Send Money or Payment</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="mfs-tx-account">Select Wallet</label>
+                  <select id="mfs-tx-account" required></select>
+                </div>
+                <div class="field">
+                  <label for="mfs-tx-action">Transaction Type</label>
+                  <select id="mfs-tx-action">
+                    <option value="cash_in_income">Received / Cash In (Income +)</option>
+                    <option value="payment_expense">Payment / Send Money (Expense -)</option>
+                    <option value="transfer_cash_to_mfs">Transfer: Cash → Wallet</option>
+                    <option value="cash_out_to_cash">Cash Out: Wallet → Cash</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="mfs-tx-amount">Amount</label>
+                  <input type="number" id="mfs-tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                </div>
+                <div class="field">
+                  <label for="mfs-tx-charge">Fee / Cash Out Charge</label>
+                  <input type="number" id="mfs-tx-charge" step="0.01" min="0" value="0">
+                </div>
+                <div class="field">
+                  <label for="mfs-tx-date">Date</label>
+                  <input type="date" id="mfs-tx-date" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field field-wide">
+                  <label for="mfs-tx-title">Description / TrxID</label>
+                  <input type="text" id="mfs-tx-title" placeholder="e.g. Customer payment TrxID 9X2K" required>
+                </div>
+                <div class="field field-action">
+                  <button type="submit" class="btn primary">Save MFS Tx</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div id="mfs-accounts-grid" class="account-cards-grid"></div>
+
+          <div class="table-container">
+            <div class="card-head">
+              <h3>Mobile Bank Transactions</h3>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Wallet</th>
+                  <th>Description</th>
+                  <th>Type</th>
+                  <th class="num">Amount</th>
+                  <th class="num">Charge</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="mfs-tx-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 10. SETTING VIEW -->
+        <section id="view-setting" class="view-panel">
+          <div class="two-col-grid">
+            <form id="settings-form" class="form-card">
+              <div class="card-head">
+                <h3>Business &amp; App Preferences</h3>
+                <span class="hint">Saved to your cloud profile</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="set-business-name">Business / App Name</label>
+                  <input type="text" id="set-business-name" placeholder="My Accounts">
+                </div>
+                <div class="field">
+                  <label for="set-owner-name">Owner Name</label>
+                  <input type="text" id="set-owner-name" placeholder="Your name">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="set-phone">Business Phone</label>
+                  <input type="text" id="set-phone" placeholder="01XXXXXXXXX">
+                </div>
+                <div class="field">
+                  <label for="set-currency">Currency Symbol</label>
+                  <select id="set-currency">
+                    <option value="৳">৳ (BDT)</option>
+                    <option value="$">$ (USD)</option>
+                    <option value="€">€ (EUR)</option>
+                    <option value="£">£ (GBP)</option>
+                    <option value="₹">₹ (INR)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field field-wide">
+                  <label for="set-address">Address</label>
+                  <input type="text" id="set-address" placeholder="Shop or office address">
+                </div>
+              </div>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="set-compact-sidebar">
+                <span>Use compact icon sidebar on desktop</span>
+              </label>
+              <div class="form-actions-end">
+                <button type="submit" class="btn primary">Save Settings</button>
+              </div>
+            </form>
+
+            <div class="stack-cards">
+              <div class="card">
+                <h3>Account Security</h3>
+                <div class="kv-list compact">
+                  <div><span>Signed-in Email</span><strong id="set-user-email">-</strong></div>
+                  <div><span>User ID</span><code id="set-uid">-</code></div>
+                </div>
+                <div class="btn-group mt-12">
+                  <button type="button" id="set-reset-pw-btn" class="btn secondary">Send Password Reset Email</button>
+                  <button type="button" id="set-logout-btn" class="btn danger">Logout</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Data Backup &amp; Export</h3>
+                <p class="hint mb-12">Download your full Firestore accounting records anytime.</p>
+                <div class="btn-group">
+                  <button type="button" id="set-export-csv-btn" class="btn secondary">Export Ledger CSV</button>
+                  <button type="button" id="set-export-json-btn" class="btn primary">Download JSON Backup</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
     </div>
   </div>
+
+  <!-- Confirmation Dialog -->
+  <dialog id="confirm-dialog" class="app-dialog" aria-labelledby="confirm-dialog-title">
+    <form method="dialog" class="dialog-card">
+      <h3 id="confirm-dialog-title">Confirm Action</h3>
+      <p id="confirm-dialog-message">Are you sure?</p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn secondary">Cancel</button>
+        <button type="submit" value="confirm" id="confirm-dialog-ok" class="btn danger">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Category Suggestions -->
+  <datalist id="income-categories">
+    <option value="Sales">
+    <option value="Salary">
+    <option value="Business">
+    <option value="Freelance">
+    <option value="Commission">
+    <option value="Courier COD">
+    <option value="Refund">
+    <option value="Other">
+  </datalist>
+  <datalist id="expense-categories">
+    <option value="Rent">
+    <option value="Salary">
+    <option value="Purchase">
+    <option value="Utilities">
+    <option value="Food">
+    <option value="Transport">
+    <option value="Marketing">
+    <option value="Courier Charge">
+    <option value="Maintenance">
+    <option value="Other">
+  </datalist>
 
   <!-- Firebase App Logic -->
   <script type="module" src="app.js"></script>
