@@ -1154,6 +1154,148 @@ td.num, th.num {
   }
 }
 
+/* Ledger Sub-tabs & Supplier Cards */
+.subtab-bar {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow);
+}
+
+.subtab-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.subtab-btn:hover {
+  color: var(--text);
+  background: var(--surface-muted);
+}
+
+.subtab-btn.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.subtab-pane {
+  display: none;
+}
+
+.subtab-pane.active {
+  display: block;
+}
+
+.supplier-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.supplier-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.supplier-card.selected {
+  border-color: var(--primary);
+  border-left-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.supplier-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.supplier-card-name {
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.supplier-card-phone {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.supplier-stats-mini {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  font-size: 12.5px;
+  background: var(--surface-muted);
+  padding: 9px 11px;
+  border-radius: 8px;
+}
+
+.supplier-stats-mini div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.supplier-stats-mini span {
+  color: var(--text-muted);
+}
+
+.supplier-card-due {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.supplier-card-due .due-val {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.supplier-card-due .due-val.owed { color: var(--danger); }
+.supplier-card-due .due-val.settled { color: var(--success); }
+.supplier-card-due .due-val.advance { color: var(--primary); }
+
+.supplier-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.supplier-summary-strip strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.badge.purchase { background: #ede9fe; color: #6d28d9; }
+.badge.payment { background: var(--success-bg); color: #15803d; }
+.badge.return { background: var(--warn-bg); color: #b45309; }
+.badge.discount { background: #dbeafe; color: #1d4ed8; }
+
 /* Print Styles */
 @media print {
   .sidebar,
