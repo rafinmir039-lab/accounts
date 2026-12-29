@@ -62,6 +62,7 @@ const state = {
   couriers: [],
   suppliers: [],
   supplierTxs: [],
+  branches: [],
   accounts: [],
   settingDoc: null,
   settings: {
@@ -317,11 +318,47 @@ function refreshAllAccountPickers() {
 
   // Bank & MFS dedicated transaction selects
   const bankSel = document.getElementById("bank-tx-account");
+  const bankFilterAccSel = document.getElementById("bank-filter-account");
   const banks = getAccountsByGroup("bank");
   if (bankSel) {
+    const prevBank = bankSel.value;
     bankSel.innerHTML = banks.length
       ? banks.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(formatAccountOptionText(a))}</option>`).join("")
       : `<option value="">Add a bank account first</option>`;
+    if (prevBank && banks.some((a) => a.id === prevBank)) bankSel.value = prevBank;
+  }
+  if (bankFilterAccSel) {
+    const prevAccFilter = bankFilterAccSel.value || "all";
+    bankFilterAccSel.innerHTML = [
+      `<option value="all">All Banks</option>`,
+      ...banks.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(formatAccountOptionText(a))}</option>`)
+    ].join("");
+    bankFilterAccSel.value = prevAccFilter === "all" || banks.some((a) => a.id === prevAccFilter) ? prevAccFilter : "all";
+  }
+
+  // Refresh Branch dropdowns in Bank view
+  const branchTxSel = document.getElementById("bank-tx-branch");
+  const branchFilterSel = document.getElementById("bank-filter-branch");
+  const sortedBranches = [...state.branches].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  if (branchTxSel) {
+    const prevBr = branchTxSel.value;
+    branchTxSel.innerHTML = [
+      `<option value="">General / No Branch</option>`,
+      ...sortedBranches.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`)
+    ].join("");
+    if (prevBr && sortedBranches.some((b) => b.id === prevBr)) branchTxSel.value = prevBr;
+  }
+  if (branchFilterSel) {
+    const prevBrFilter = branchFilterSel.value || "all";
+    branchFilterSel.innerHTML = [
+      `<option value="all">All Branches</option>`,
+      `<option value="__none__">General / No Branch</option>`,
+      ...sortedBranches.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`)
+    ].join("");
+    branchFilterSel.value =
+      prevBrFilter === "all" || prevBrFilter === "__none__" || sortedBranches.some((b) => b.id === prevBrFilter)
+        ? prevBrFilter
+        : "all";
   }
 
   const mfsSel = document.getElementById("mfs-tx-account");
@@ -583,6 +620,7 @@ onAuthStateChanged(auth, (user) => {
     state.couriers = [];
     state.suppliers = [];
     state.supplierTxs = [];
+    state.branches = [];
     state.accounts = [];
     state.settingDoc = null;
     state.settings = {
@@ -654,6 +692,7 @@ function processRecords(docs) {
   state.couriers = [];
   state.suppliers = [];
   state.supplierTxs = [];
+  state.branches = [];
   state.accounts = [];
   state.settingDoc = null;
 
@@ -669,6 +708,8 @@ function processRecords(docs) {
       state.suppliers.push(item);
     } else if (kind === "supplier_tx") {
       state.supplierTxs.push(item);
+    } else if (kind === "branch") {
+      state.branches.push(item);
     } else if (kind === "setting") {
       if (!state.settingDoc) state.settingDoc = item;
     } else {
@@ -751,7 +792,7 @@ function buildFinancialSummary() {
         accountName: tx.accountName,
         credit: amt,
         debit: 0,
-        note: tx.note || ""
+        note: [tx.branchName ? `Branch: ${tx.branchName}` : "", tx.note || ""].filter(Boolean).join(" • ")
       });
     } else if (tx.type === "expense") {
       const totalOut = amt + chg;
@@ -768,7 +809,7 @@ function buildFinancialSummary() {
         accountName: tx.accountName,
         credit: 0,
         debit: totalOut,
-        note: tx.note || ""
+        note: [tx.branchName ? `Branch: ${tx.branchName}` : "", tx.note || ""].filter(Boolean).join(" • ")
       });
     } else if (tx.type === "transfer") {
       creditChannel(tx.channel, tx.accountId, -(amt + chg));
@@ -786,7 +827,7 @@ function buildFinancialSummary() {
         transferAmount: amt,
         credit: 0,
         debit: chg,
-        note: "Internal transfer"
+        note: tx.branchName ? `Branch: ${tx.branchName}` : "Internal transfer"
       });
     }
   }
@@ -1499,12 +1540,17 @@ function renderAccountModule({
     const badgeCls = t.type === "transfer" ? "transfer" : isIn ? "income" : "expense";
     const label = t.type === "transfer" ? (isIn ? "TRANSFER IN" : "TRANSFER OUT") : isIn ? "DEPOSIT / IN" : "WITHDRAW / OUT";
     const accDisplay = t.toChannel === group ? t.toAccountName : t.accountName;
+    const accIdMatch = t.toChannel === group ? t.toAccountId : t.accountId;
     channelRows.push({
       id: t.id,
       isoDate: t.isoDate,
       sortMs: t.sortMs,
+      accountId: accIdMatch || "",
       accDisplay,
+      branchId: t.branchId || "",
+      branchName: t.branchName || "",
       title: t.title,
+      isIn,
       badgeCls,
       label,
       amount: t.amount,
@@ -1518,8 +1564,12 @@ function renderAccountModule({
         id: s.id,
         isoDate: s.isoDate,
         sortMs: s.sortMs,
+        accountId: s.accountId || "",
         accDisplay: s.accountName || formatModuleLabel(group),
+        branchId: "",
+        branchName: "",
         title: `Sale: ${s.item} (${s.customer})`,
+        isIn: true,
         badgeCls: "income",
         label: "SALE IN",
         amount: Number(s.paidAmount || 0),
@@ -1534,8 +1584,12 @@ function renderAccountModule({
         id: c.id,
         isoDate: c.isoDate,
         sortMs: c.sortMs,
+        accountId: c.accountId || "",
         accDisplay: c.accountName || formatModuleLabel(group),
+        branchId: "",
+        branchName: "",
         title: `Courier COD: ${c.customer} (${c.service})`,
+        isIn: true,
         badgeCls: "income",
         label: "COURIER COD",
         amount: Number(c.codAmount || 0),
@@ -1550,8 +1604,12 @@ function renderAccountModule({
         id: st.id,
         isoDate: st.isoDate,
         sortMs: st.sortMs,
+        accountId: st.accountId || "",
         accDisplay: st.accountName || formatModuleLabel(group),
+        branchId: "",
+        branchName: "",
         title: `Supplier Payment: ${st.supplierName || "Supplier"}`,
+        isIn: false,
         badgeCls: "expense",
         label: "SUPPLIER PAY",
         amount: Number(st.amount || 0),
@@ -1566,18 +1624,97 @@ function renderAccountModule({
     return b.sortMs - a.sortMs;
   });
 
+  const isBank = group === "bank";
+  let filteredRows = channelRows;
+
+  if (isBank) {
+    const today = todayISO();
+    const monthPrefix = today.slice(0, 7);
+    const branchStats = {};
+    for (const b of state.branches) {
+      branchStats[b.id] = { branch: b, totalIn: 0, monthIn: 0, todayIn: 0, totalOut: 0, count: 0 };
+    }
+    for (const r of channelRows) {
+      if (!r.branchId || !branchStats[r.branchId]) continue;
+      const st = branchStats[r.branchId];
+      st.count += 1;
+      if (r.isIn) {
+        st.totalIn += r.amount;
+        if (r.isoDate.startsWith(monthPrefix)) st.monthIn += r.amount;
+        if (r.isoDate === today) st.todayIn += r.amount;
+      } else {
+        st.totalOut += r.amount + (r.charge || 0);
+      }
+    }
+
+    const activeBranchFilter = document.getElementById("bank-filter-branch")?.value || "all";
+    const activeAccFilter = document.getElementById("bank-filter-account")?.value || "all";
+    const searchVal = (document.getElementById("bank-tx-search")?.value || "").trim().toLowerCase();
+
+    const branchesGrid = document.getElementById("bank-branches-grid");
+    if (branchesGrid) {
+      if (state.branches.length === 0) {
+        branchesGrid.innerHTML = `<div class="card"><p class="hint">No branches added yet. Add your branches above to track branch-wise bank deposits.</p></div>`;
+      } else {
+        branchesGrid.innerHTML = state.branches
+          .map((b) => {
+            const st = branchStats[b.id];
+            const isSel = activeBranchFilter === b.id;
+            return `
+              <div class="account-card branch-card ${isSel ? "selected" : ""}">
+                <div class="account-card-top">
+                  <div>
+                    <div class="account-card-title">${escapeHtml(b.name)}</div>
+                    <div class="account-card-sub">${escapeHtml(b.location || "Branch")} • ${st.count} entr${st.count === 1 ? "y" : "ies"}</div>
+                  </div>
+                  <button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(b.id)}" data-delete-label="branch">Delete</button>
+                </div>
+                <div class="account-card-balance">${formatMoney(st.totalIn)}</div>
+                <div class="branch-stats-line">
+                  <span>Today: <strong>${formatMoney(st.todayIn)}</strong></span>
+                  <span>Month: <strong>${formatMoney(st.monthIn)}</strong></span>
+                </div>
+                <div class="btn-group">
+                  <button type="button" class="btn soft-income btn-sm" data-branch-deposit-id="${escapeHtml(b.id)}">+ Deposit</button>
+                  <button type="button" class="btn secondary btn-sm" data-branch-filter-id="${escapeHtml(b.id)}">${isSel ? "Show All" : "Filter Tx"}</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    filteredRows = channelRows.filter((r) => {
+      if (activeBranchFilter === "__none__" && r.branchId) return false;
+      if (activeBranchFilter !== "all" && activeBranchFilter !== "__none__" && r.branchId !== activeBranchFilter) return false;
+      if (activeAccFilter !== "all" && r.accountId !== activeAccFilter) return false;
+      if (searchVal) {
+        const hay = `${r.title} ${r.accDisplay || ""} ${r.branchName || ""} ${r.label}`.toLowerCase();
+        if (!hay.includes(searchVal)) return false;
+      }
+      return true;
+    });
+
+    const filteredIn = filteredRows.reduce((s, r) => s + (r.isIn ? r.amount : 0), 0);
+    const totalPill = document.getElementById("bank-filtered-total");
+    if (totalPill) totalPill.textContent = `In: ${formatMoney(filteredIn)}`;
+  }
+
+  const colSpan = isBank ? 8 : 7;
   const tbody = document.getElementById(txListId);
-  if (channelRows.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No transactions for this channel yet.</td></tr>`;
+  if (filteredRows.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="${colSpan}">No transactions for this filter yet.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = channelRows
+  tbody.innerHTML = filteredRows
     .map(
       (r) => `
       <tr>
         <td>${escapeHtml(formatDisplayDate(r.isoDate))}</td>
         <td>${escapeHtml(r.accDisplay || "-")}</td>
+        ${isBank ? `<td>${r.branchName ? `<span class="badge cash">${escapeHtml(r.branchName)}</span>` : `<span class="hint">-</span>`}</td>` : ""}
         <td>${escapeHtml(r.title)}</td>
         <td><span class="badge ${r.badgeCls}">${r.label}</span></td>
         <td class="num">${formatMoney(r.amount)}</td>
@@ -2218,7 +2355,17 @@ document.getElementById("mfs-account-form").addEventListener("submit", async (e)
   }
 });
 
-async function submitChannelTx({ group, accountSelectId, actionSelectId, amountId, chargeId, titleId, dateId, formEl }) {
+async function submitChannelTx({
+  group,
+  accountSelectId,
+  branchSelectId = null,
+  actionSelectId,
+  amountId,
+  chargeId,
+  titleId,
+  dateId,
+  formEl
+}) {
   if (!state.user) return;
   const accountId = document.getElementById(accountSelectId).value;
   const acc = getAccountById(accountId);
@@ -2226,6 +2373,10 @@ async function submitChannelTx({ group, accountSelectId, actionSelectId, amountI
     showToast(`Please add a ${group === "bank" ? "bank account" : "mobile bank wallet"} first`, "error");
     return;
   }
+
+  const branchId = branchSelectId ? document.getElementById(branchSelectId)?.value || "" : "";
+  const branchObj = branchId ? state.branches.find((b) => b.id === branchId) : null;
+  const branchMeta = branchObj ? { branchId: branchObj.id, branchName: branchObj.name } : { branchId: "", branchName: "" };
 
   const action = document.getElementById(actionSelectId).value;
   const amount = parseFloat(document.getElementById(amountId).value);
@@ -2248,6 +2399,7 @@ async function submitChannelTx({ group, accountSelectId, actionSelectId, amountI
       channel: group,
       accountId,
       accountName,
+      ...branchMeta,
       isoDate,
       date: formatDisplayDate(isoDate)
     };
@@ -2262,6 +2414,7 @@ async function submitChannelTx({ group, accountSelectId, actionSelectId, amountI
       channel: group,
       accountId,
       accountName,
+      ...branchMeta,
       isoDate,
       date: formatDisplayDate(isoDate)
     };
@@ -2279,6 +2432,7 @@ async function submitChannelTx({ group, accountSelectId, actionSelectId, amountI
       toChannel: group,
       toAccountId: accountId,
       toAccountName: accountName,
+      ...branchMeta,
       isoDate,
       date: formatDisplayDate(isoDate)
     };
@@ -2296,6 +2450,7 @@ async function submitChannelTx({ group, accountSelectId, actionSelectId, amountI
       toChannel: "cash",
       toAccountId: "",
       toAccountName: "Cash",
+      ...branchMeta,
       isoDate,
       date: formatDisplayDate(isoDate)
     };
@@ -2306,17 +2461,42 @@ async function submitChannelTx({ group, accountSelectId, actionSelectId, amountI
     formEl.reset();
     document.getElementById(dateId).value = todayISO();
     document.getElementById(chargeId).value = "0";
+    if (accountId) document.getElementById(accountSelectId).value = accountId;
+    if (branchSelectId && branchId) document.getElementById(branchSelectId).value = branchId;
     showToast("Transaction saved", "success");
   } catch (err) {
     showToast("Error saving transaction: " + err.message, "error");
   }
 }
 
+document.getElementById("branch-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const name = document.getElementById("branch-name").value.trim();
+  const location = document.getElementById("branch-location").value.trim();
+  if (!name) return;
+
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "branch",
+      name,
+      location,
+      createdAt: serverTimestamp()
+    });
+    e.target.reset();
+    showToast("Branch added", "success");
+  } catch (err) {
+    showToast("Error adding branch: " + err.message, "error");
+  }
+});
+
 document.getElementById("bank-tx-form").addEventListener("submit", (e) => {
   e.preventDefault();
   submitChannelTx({
     group: "bank",
     accountSelectId: "bank-tx-account",
+    branchSelectId: "bank-tx-branch",
     actionSelectId: "bank-tx-action",
     amountId: "bank-tx-amount",
     chargeId: "bank-tx-charge",
@@ -2569,6 +2749,9 @@ document.getElementById("sup-reset-btn").addEventListener("click", () => {
   "sup-tx-search",
   "sup-from",
   "sup-to",
+  "bank-tx-search",
+  "bank-filter-branch",
+  "bank-filter-account",
   "cour-search",
   "cour-filter-status",
   "sale-search",
@@ -2594,6 +2777,31 @@ document.getElementById("led-reset-btn").addEventListener("click", () => {
 
 // Global delegated click & change handlers for dynamic table rows
 document.getElementById("main-content").addEventListener("click", async (e) => {
+  const brDepositBtn = e.target.closest("[data-branch-deposit-id]");
+  if (brDepositBtn) {
+    const brSel = document.getElementById("bank-tx-branch");
+    const actSel = document.getElementById("bank-tx-action");
+    if (brSel) brSel.value = brDepositBtn.dataset.branchDepositId;
+    if (actSel) actSel.value = "deposit_income";
+    const formEl = document.getElementById("bank-tx-form");
+    formEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const amtEl = document.getElementById("bank-tx-amount");
+    if (amtEl) setTimeout(() => amtEl.focus(), 120);
+    return;
+  }
+
+  const brFilterBtn = e.target.closest("[data-branch-filter-id]");
+  if (brFilterBtn) {
+    const brFilter = document.getElementById("bank-filter-branch");
+    if (brFilter) {
+      const targetId = brFilterBtn.dataset.branchFilterId;
+      brFilter.value = brFilter.value === targetId ? "all" : targetId;
+      renderAll();
+      document.getElementById("bank-tx-table-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return;
+  }
+
   const supViewBtn = e.target.closest("[data-sup-view-id]");
   if (supViewBtn) {
     const sel = document.getElementById("sup-filter-supplier");
