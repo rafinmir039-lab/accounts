@@ -54,11 +54,14 @@ const VIEW_META = {
 const state = {
   user: null,
   activeView: "dashboard",
+  activeLedgerTab: "supplier",
   unsubscribe: null,
   rawDocs: [],
   txs: [],
   sales: [],
   couriers: [],
+  suppliers: [],
+  supplierTxs: [],
   accounts: [],
   settingDoc: null,
   settings: {
@@ -93,6 +96,22 @@ const confirmOkEl = document.getElementById("confirm-dialog-ok");
 const toastContainer = document.getElementById("toast-container");
 
 // ---------- Utility Helpers ----------
+
+function safeStorageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, val) {
+  try {
+    localStorage.setItem(key, val);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -186,7 +205,7 @@ function confirmAction({ title, message, okText = "Confirm", okVariant = "danger
 
 function setDefaultDates() {
   const today = todayISO();
-  ["tx-date", "exp-date", "inc-date", "cour-date", "sale-date", "bank-tx-date", "mfs-tx-date"].forEach((id) => {
+  ["tx-date", "exp-date", "inc-date", "cour-date", "sale-date", "bank-tx-date", "mfs-tx-date", "sup-tx-date"].forEach((id) => {
     const el = document.getElementById(id);
     if (el && !el.value) el.value = today;
   });
@@ -209,6 +228,7 @@ function formatModuleLabel(mod) {
     expense: "Expense",
     sale: "Sale",
     courier: "Courier",
+    supplier: "Supplier Payment",
     bank: "Bank",
     mobile_bank: "Mobile Bank"
   };
@@ -267,6 +287,33 @@ function refreshAllAccountPickers() {
   syncChannelAccountPicker("inc-channel", "inc-account-wrap", "inc-account");
   syncChannelAccountPicker("cour-channel", "cour-account-wrap", "cour-account");
   syncChannelAccountPicker("sale-channel", "sale-account-wrap", "sale-account");
+  syncSupplierTxFormFields();
+
+  // Refresh Supplier dropdowns while preserving current selection
+  const supFormSel = document.getElementById("sup-tx-supplier");
+  const supFilterSel = document.getElementById("sup-filter-supplier");
+  const sortedSups = [...state.suppliers].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+  if (supFormSel) {
+    const prev = supFormSel.value;
+    supFormSel.innerHTML = sortedSups.length
+      ? sortedSups
+          .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}${s.phone ? ` (${escapeHtml(s.phone)})` : ""}</option>`)
+          .join("")
+      : `<option value="">Add a supplier first</option>`;
+    if (prev && sortedSups.some((s) => s.id === prev)) supFormSel.value = prev;
+  }
+
+  if (supFilterSel) {
+    const prevFilter = supFilterSel.value || "all";
+    supFilterSel.innerHTML = [
+      `<option value="all">All Suppliers</option>`,
+      ...sortedSups.map(
+        (s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}${s.phone ? ` (${escapeHtml(s.phone)})` : ""}</option>`
+      )
+    ].join("");
+    supFilterSel.value = prevFilter === "all" || sortedSups.some((s) => s.id === prevFilter) ? prevFilter : "all";
+  }
 
   // Bank & MFS dedicated transaction selects
   const bankSel = document.getElementById("bank-tx-account");
@@ -350,6 +397,26 @@ function setActiveView(viewId, focusSelector = null) {
   }
 }
 
+function setActiveLedgerTab(tabName) {
+  const tab = tabName === "account" ? "account" : "supplier";
+  state.activeLedgerTab = tab;
+
+  const supBtn = document.getElementById("ledger-tab-supplier");
+  const accBtn = document.getElementById("ledger-tab-account");
+  const supPane = document.getElementById("ledger-pane-supplier");
+  const accPane = document.getElementById("ledger-pane-account");
+
+  if (supBtn && accBtn && supPane && accPane) {
+    const isSup = tab === "supplier";
+    supBtn.classList.toggle("active", isSup);
+    supBtn.setAttribute("aria-selected", String(isSup));
+    accBtn.classList.toggle("active", !isSup);
+    accBtn.setAttribute("aria-selected", String(!isSup));
+    supPane.classList.toggle("active", isSup);
+    accPane.classList.toggle("active", !isSup);
+  }
+}
+
 function wireSidebarAndNavigation() {
   document.querySelectorAll(".sidebar-nav .nav-item").forEach((btn) => {
     btn.addEventListener("click", () => setActiveView(btn.dataset.view));
@@ -358,9 +425,16 @@ function wireSidebarAndNavigation() {
   document.querySelectorAll("[data-nav]").forEach((el) => {
     el.addEventListener("click", () => {
       const targetView = el.dataset.nav;
+      if (targetView === "ledger" && el.dataset.ledgerOpen) {
+        setActiveLedgerTab(el.dataset.ledgerOpen);
+      }
       const focusMap = { income: "#inc-title", expense: "#exp-title" };
       setActiveView(targetView, focusMap[targetView] || null);
     });
+  });
+
+  document.querySelectorAll("[data-ledger-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveLedgerTab(btn.dataset.ledgerTab));
   });
 
   document.getElementById("mobile-menu-btn")?.addEventListener("click", () => {
@@ -379,7 +453,7 @@ function wireSidebarAndNavigation() {
     const next = !state.settings.compactSidebar;
     applyCompactSidebar(next);
     if (state.user) {
-      localStorage.setItem(`rafin_compact_${state.user.uid}`, next ? "1" : "0");
+      safeStorageSet(`rafin_compact_${state.user.uid}`, next ? "1" : "0");
     }
   });
 
@@ -397,24 +471,78 @@ function wireSidebarAndNavigation() {
 
 // ---------- Authentication ----------
 
-authForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
+const loginBtn = document.getElementById("login-btn");
+const signupBtn = document.getElementById("signup-btn");
+let authBusy = false;
+
+async function handleLogin() {
+  if (authBusy) return;
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
   authError.textContent = "";
-  try {
-    await signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
-  } catch (error) {
-    authError.textContent = error.message;
+
+  if (!email || !password) {
+    authError.textContent = "Please enter your email and password.";
+    return;
   }
+
+  authBusy = true;
+  loginBtn.disabled = true;
+  loginBtn.textContent = "Logging in...";
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (error) {
+    console.error("Login error:", error);
+    authError.textContent = error.message;
+  } finally {
+    authBusy = false;
+    loginBtn.disabled = false;
+    loginBtn.textContent = "Login";
+  }
+}
+
+async function handleSignup() {
+  if (authBusy) return;
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+  authError.textContent = "";
+
+  if (!email || password.length < 6) {
+    authError.textContent = "Enter a valid email and password (at least 6 characters).";
+    return;
+  }
+
+  authBusy = true;
+  signupBtn.disabled = true;
+  signupBtn.textContent = "Creating...";
+  try {
+    await createUserWithEmailAndPassword(auth, email, password);
+  } catch (error) {
+    console.error("Signup error:", error);
+    authError.textContent = error.message;
+  } finally {
+    authBusy = false;
+    signupBtn.disabled = false;
+    signupBtn.textContent = "Sign Up";
+  }
+}
+
+authForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  handleLogin();
 });
 
-document.getElementById("signup-btn").addEventListener("click", async () => {
-  authError.textContent = "";
-  try {
-    await createUserWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
-  } catch (error) {
-    authError.textContent = error.message;
-  }
+[emailInput, passwordInput].forEach((inputEl) => {
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleLogin();
+    }
+  });
 });
+
+loginBtn.addEventListener("click", handleLogin);
+signupBtn.addEventListener("click", handleSignup);
 
 function handleLogout() {
   signOut(auth);
@@ -436,7 +564,7 @@ onAuthStateChanged(auth, (user) => {
     document.getElementById("set-user-email").textContent = user.email || "-";
     document.getElementById("set-uid").textContent = user.uid;
 
-    const savedCompact = localStorage.getItem(`rafin_compact_${user.uid}`) === "1";
+    const savedCompact = safeStorageGet(`rafin_compact_${user.uid}`) === "1";
     applyCompactSidebar(savedCompact);
 
     authSection.classList.add("hidden");
@@ -453,6 +581,8 @@ onAuthStateChanged(auth, (user) => {
     state.txs = [];
     state.sales = [];
     state.couriers = [];
+    state.suppliers = [];
+    state.supplierTxs = [];
     state.accounts = [];
     state.settingDoc = null;
     state.settings = {
@@ -522,6 +652,8 @@ function processRecords(docs) {
   state.txs = [];
   state.sales = [];
   state.couriers = [];
+  state.suppliers = [];
+  state.supplierTxs = [];
   state.accounts = [];
   state.settingDoc = null;
 
@@ -533,6 +665,10 @@ function processRecords(docs) {
       state.sales.push(item);
     } else if (kind === "courier") {
       state.couriers.push(item);
+    } else if (kind === "supplier") {
+      state.suppliers.push(item);
+    } else if (kind === "supplier_tx") {
+      state.supplierTxs.push(item);
     } else if (kind === "setting") {
       if (!state.settingDoc) state.settingDoc = item;
     } else {
@@ -717,6 +853,27 @@ function buildFinancialSummary() {
     }
   }
 
+  for (const st of state.supplierTxs) {
+    if (st.txKind === "payment" && Number(st.amount || 0) > 0) {
+      const amt = Number(st.amount || 0);
+      totalExpense += amt;
+      creditChannel(st.channel || "cash", st.accountId, -amt);
+      ledgerEntries.push({
+        id: st.id,
+        isoDate: st.isoDate,
+        sortMs: st.sortMs,
+        title: `Supplier Payment: ${st.supplierName || "Supplier"}${st.item ? ` (${st.item})` : ""}`,
+        module: "supplier",
+        category: "Supplier Payment",
+        channel: st.channel || "cash",
+        accountName: st.accountName,
+        credit: 0,
+        debit: amt,
+        note: st.note || st.supplierPhone || ""
+      });
+    }
+  }
+
   let totalOpeningBalance = 0;
   let totalBankBalance = unlinkedBankBalance;
   let totalMfsBalance = unlinkedMfsBalance;
@@ -763,6 +920,7 @@ function renderAll() {
   renderGlobalChrome(summary);
   renderDashboard(summary);
   renderExpenseView(summary);
+  renderSupplierLedgerView();
   renderLedgerView(summary);
   renderIncomeView(summary);
   renderCourierView();
@@ -1217,7 +1375,7 @@ function renderReportView(summary) {
   let periodExpense = 0;
   const incomeCats = {};
   const expenseCats = {};
-  const moduleNet = { income: 0, expense: 0, sale: 0, courier: 0, bank: 0, mobile_bank: 0 };
+  const moduleNet = { income: 0, expense: 0, sale: 0, courier: 0, supplier: 0, bank: 0, mobile_bank: 0 };
   const channelFlow = { cash: 0, bank: 0, mobile_bank: 0 };
 
   for (const e of entries) {
@@ -1251,6 +1409,7 @@ function renderReportView(summary) {
     <div><span>Direct Expense</span><strong>${formatMoney(moduleNet.expense)}</strong></div>
     <div><span>Sales Collected</span><strong>${formatMoney(moduleNet.sale)}</strong></div>
     <div><span>Courier Net (COD - Fee)</span><strong>${formatMoney(moduleNet.courier)}</strong></div>
+    <div><span>Supplier Payments</span><strong>${formatMoney(moduleNet.supplier)}</strong></div>
     <div><span>Bank / MFS Charges &amp; Net</span><strong>${formatMoney(moduleNet.bank + moduleNet.mobile_bank)}</strong></div>
   `;
 
@@ -1295,6 +1454,11 @@ function renderAccountModule({
     if (c.status === "delivered" && c.includeInAccounts !== false && c.channel === group) {
       totalIn += Number(c.codAmount || 0);
       totalOut += Number(c.deliveryCharge || 0);
+    }
+  }
+  for (const st of state.supplierTxs) {
+    if (st.txKind === "payment" && st.channel === group && Number(st.amount || 0) > 0) {
+      totalOut += Number(st.amount || 0);
     }
   }
 
@@ -1380,6 +1544,22 @@ function renderAccountModule({
       });
     }
   }
+  for (const st of state.supplierTxs) {
+    if (st.txKind === "payment" && st.channel === group && Number(st.amount || 0) > 0) {
+      channelRows.push({
+        id: st.id,
+        isoDate: st.isoDate,
+        sortMs: st.sortMs,
+        accDisplay: st.accountName || formatModuleLabel(group),
+        title: `Supplier Payment: ${st.supplierName || "Supplier"}`,
+        badgeCls: "expense",
+        label: "SUPPLIER PAY",
+        amount: Number(st.amount || 0),
+        charge: 0,
+        deletable: false
+      });
+    }
+  }
 
   channelRows.sort((a, b) => {
     if (a.isoDate !== b.isoDate) return b.isoDate.localeCompare(a.isoDate);
@@ -1450,6 +1630,278 @@ function renderSettingView() {
   document.getElementById("set-address").value = state.settings.address || "";
   document.getElementById("set-currency").value = state.settings.currency || "৳";
   document.getElementById("set-compact-sidebar").checked = Boolean(state.settings.compactSidebar);
+}
+
+// ---------- Supplier Ledger Engine & Renderer ----------
+
+function syncSupplierTxFormFields() {
+  const kindEl = document.getElementById("sup-tx-kind");
+  if (!kindEl) return;
+  const kind = kindEl.value;
+
+  const itemLabel = document.getElementById("sup-tx-item-label");
+  const itemInput = document.getElementById("sup-tx-item");
+  const qtyWrap = document.getElementById("sup-tx-qty-wrap");
+  const unitWrap = document.getElementById("sup-tx-unit-wrap");
+  const amtLabel = document.getElementById("sup-tx-amount-label");
+  const chanWrap = document.getElementById("sup-tx-channel-wrap");
+  const accWrap = document.getElementById("sup-tx-account-wrap");
+
+  if (kind === "purchase") {
+    itemLabel.textContent = "Product / Description";
+    itemInput.placeholder = "e.g. Cotton Fabric, Invoice #12";
+    amtLabel.textContent = "Purchase Amount";
+    qtyWrap.classList.remove("hidden");
+    unitWrap.classList.remove("hidden");
+    chanWrap.classList.add("hidden");
+    accWrap.classList.add("hidden");
+  } else if (kind === "payment") {
+    itemLabel.textContent = "Payment Reference (Optional)";
+    itemInput.placeholder = "e.g. Cash paid, Cheque #21, TrxID";
+    amtLabel.textContent = "Payment Amount";
+    qtyWrap.classList.add("hidden");
+    unitWrap.classList.add("hidden");
+    chanWrap.classList.remove("hidden");
+    syncChannelAccountPicker("sup-tx-channel", "sup-tx-account-wrap", "sup-tx-account");
+  } else if (kind === "return") {
+    itemLabel.textContent = "Returned Product";
+    itemInput.placeholder = "e.g. Damaged piece return";
+    amtLabel.textContent = "Return Amount";
+    qtyWrap.classList.remove("hidden");
+    unitWrap.classList.remove("hidden");
+    chanWrap.classList.add("hidden");
+    accWrap.classList.add("hidden");
+  } else {
+    itemLabel.textContent = "Discount / Bonus Type";
+    itemInput.placeholder = "e.g. Cash Discount, Target Bonus";
+    amtLabel.textContent = "Discount / Bonus Amount";
+    qtyWrap.classList.add("hidden");
+    unitWrap.classList.add("hidden");
+    chanWrap.classList.add("hidden");
+    accWrap.classList.add("hidden");
+  }
+}
+
+function buildSupplierLedgerModel() {
+  const statsBySupplier = {};
+  for (const s of state.suppliers) {
+    const open = Number(s.openingDue || 0);
+    statsBySupplier[s.id] = {
+      supplier: s,
+      openingDue: open,
+      purchase: 0,
+      payment: 0,
+      returnAmt: 0,
+      discount: 0,
+      due: open
+    };
+  }
+
+  // Chronological ascending order for per-supplier running due
+  const chronological = [...state.supplierTxs].sort((a, b) => {
+    if (a.isoDate !== b.isoDate) return a.isoDate.localeCompare(b.isoDate);
+    return a.sortMs - b.sortMs;
+  });
+
+  const runningPerSupplier = {};
+  for (const s of state.suppliers) {
+    runningPerSupplier[s.id] = Number(s.openingDue || 0);
+  }
+
+  const enrichedTxs = chronological.map((tx) => {
+    const amt = Number(tx.amount || 0);
+    const sid = tx.supplierId;
+    const st = statsBySupplier[sid];
+    let bill = 0;
+    let adj = 0;
+
+    if (tx.txKind === "purchase") {
+      bill = amt;
+      if (st) st.purchase += amt;
+      runningPerSupplier[sid] = (runningPerSupplier[sid] || 0) + amt;
+    } else {
+      adj = amt;
+      if (st) {
+        if (tx.txKind === "payment") st.payment += amt;
+        else if (tx.txKind === "return") st.returnAmt += amt;
+        else st.discount += amt;
+      }
+      runningPerSupplier[sid] = (runningPerSupplier[sid] || 0) - amt;
+    }
+
+    if (st) {
+      st.due = st.openingDue + st.purchase - st.payment - st.returnAmt - st.discount;
+    }
+
+    return {
+      ...tx,
+      bill,
+      adj,
+      runningDue: runningPerSupplier[sid] ?? 0
+    };
+  });
+
+  return { statsBySupplier, enrichedTxs };
+}
+
+function renderSupplierLedgerView() {
+  const { statsBySupplier, enrichedTxs } = buildSupplierLedgerModel();
+
+  let totalPurchase = 0;
+  let totalPaid = 0;
+  let totalReturn = 0;
+  let totalDiscount = 0;
+  let netDue = 0;
+
+  for (const sid of Object.keys(statsBySupplier)) {
+    const st = statsBySupplier[sid];
+    totalPurchase += st.purchase;
+    totalPaid += st.payment;
+    totalReturn += st.returnAmt;
+    totalDiscount += st.discount;
+    netDue += st.due;
+  }
+
+  document.getElementById("sup-kpi-count").textContent = String(state.suppliers.length);
+  document.getElementById("sup-kpi-purchase").textContent = formatMoney(totalPurchase);
+  document.getElementById("sup-kpi-paid").textContent = formatMoney(totalPaid);
+  document.getElementById("sup-kpi-adj-note").textContent = `Return: ${formatMoney(totalReturn)} • Bonus/Disc: ${formatMoney(totalDiscount)}`;
+  document.getElementById("sup-kpi-due").textContent = formatMoney(netDue);
+
+  const supSearch = (document.getElementById("sup-search")?.value || "").trim().toLowerCase();
+  const selectedFilterSup = document.getElementById("sup-filter-supplier")?.value || "all";
+
+  const visibleSuppliers = state.suppliers.filter((s) => {
+    if (!supSearch) return true;
+    const hay = `${s.name} ${s.phone || ""} ${s.address || ""}`.toLowerCase();
+    return hay.includes(supSearch);
+  });
+
+  const grid = document.getElementById("sup-cards-grid");
+  if (visibleSuppliers.length === 0) {
+    grid.innerHTML = `<div class="card"><p class="hint">No suppliers yet. Add a supplier with name &amp; phone number above.</p></div>`;
+  } else {
+    grid.innerHTML = visibleSuppliers
+      .map((s) => {
+        const st = statsBySupplier[s.id];
+        const due = st.due;
+        const dueCls = due > 0.005 ? "owed" : due < -0.005 ? "advance" : "settled";
+        const dueLabel = due > 0.005 ? "Due Payable" : due < -0.005 ? "Advance" : "Settled";
+        const isSel = selectedFilterSup === s.id;
+        return `
+          <div class="supplier-card ${isSel ? "selected" : ""}">
+            <div class="supplier-card-head">
+              <div>
+                <div class="supplier-card-name">${escapeHtml(s.name)}</div>
+                <div class="supplier-card-phone">${escapeHtml(s.phone || "-")}${s.address ? " • " + escapeHtml(s.address) : ""}</div>
+              </div>
+              <button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(s.id)}" data-delete-label="supplier">Delete</button>
+            </div>
+            <div class="supplier-stats-mini">
+              <div><span>Purchase</span><strong>${formatMoney(st.purchase)}</strong></div>
+              <div><span>Paid</span><strong>${formatMoney(st.payment)}</strong></div>
+              <div><span>Return</span><strong>${formatMoney(st.returnAmt)}</strong></div>
+              <div><span>Disc/Bonus</span><strong>${formatMoney(st.discount)}</strong></div>
+            </div>
+            <div class="supplier-card-due">
+              <span>${dueLabel}</span>
+              <span class="due-val ${dueCls}">${formatMoney(Math.abs(due))}</span>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn secondary btn-sm" data-sup-view-id="${escapeHtml(s.id)}">Statement</button>
+              <button type="button" class="btn collect-btn" data-sup-action-id="${escapeHtml(s.id)}" data-sup-action-kind="purchase">+ Purchase</button>
+              <button type="button" class="btn soft-income btn-sm" data-sup-action-id="${escapeHtml(s.id)}" data-sup-action-kind="payment">Pay</button>
+              <button type="button" class="btn secondary btn-sm" data-sup-action-id="${escapeHtml(s.id)}" data-sup-action-kind="return">Return</button>
+              <button type="button" class="btn secondary btn-sm" data-sup-action-id="${escapeHtml(s.id)}" data-sup-action-kind="discount">Bonus</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // Selected supplier strip
+  const summaryStrip = document.getElementById("sup-selected-summary");
+  if (selectedFilterSup !== "all" && statsBySupplier[selectedFilterSup]) {
+    const st = statsBySupplier[selectedFilterSup];
+    summaryStrip.classList.remove("hidden");
+    summaryStrip.innerHTML = `
+      <span>Supplier: <strong>${escapeHtml(st.supplier.name)}</strong> (${escapeHtml(st.supplier.phone || "")})</span>
+      <span>Opening: <strong>${formatMoney(st.openingDue)}</strong></span>
+      <span>Purchase: <strong>${formatMoney(st.purchase)}</strong></span>
+      <span>Paid: <strong>${formatMoney(st.payment)}</strong></span>
+      <span>Return: <strong>${formatMoney(st.returnAmt)}</strong></span>
+      <span>Discount/Bonus: <strong>${formatMoney(st.discount)}</strong></span>
+      <span>Net Due: <strong>${formatMoney(st.due)}</strong></span>
+    `;
+  } else {
+    summaryStrip.classList.add("hidden");
+    summaryStrip.innerHTML = "";
+  }
+
+  // Statement table filters
+  const kindFilter = document.getElementById("sup-filter-kind")?.value || "all";
+  const txSearch = (document.getElementById("sup-tx-search")?.value || "").trim().toLowerCase();
+  const fromDate = document.getElementById("sup-from")?.value || "";
+  const toDate = document.getElementById("sup-to")?.value || "";
+
+  const filtered = enrichedTxs.filter((tx) => {
+    if (selectedFilterSup !== "all" && tx.supplierId !== selectedFilterSup) return false;
+    if (kindFilter !== "all" && tx.txKind !== kindFilter) return false;
+    if (fromDate && tx.isoDate < fromDate) return false;
+    if (toDate && tx.isoDate > toDate) return false;
+    if (txSearch) {
+      const supObj = statsBySupplier[tx.supplierId]?.supplier;
+      const hay = `${supObj?.name || tx.supplierName || ""} ${supObj?.phone || tx.supplierPhone || ""} ${tx.item || ""} ${tx.note || ""}`.toLowerCase();
+      if (!hay.includes(txSearch)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById("supplier-tx-list");
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No supplier ledger entries found.</td></tr>`;
+    return;
+  }
+
+  const kindLabelMap = {
+    purchase: "PURCHASE",
+    payment: "PAYMENT",
+    return: "RETURN",
+    discount: "DISCOUNT / BONUS"
+  };
+
+  const displayRows = [...filtered].reverse();
+  tbody.innerHTML = displayRows
+    .map((tx) => {
+      const supObj = statsBySupplier[tx.supplierId]?.supplier;
+      const supName = supObj?.name || tx.supplierName || "Unknown";
+      const supPhone = supObj?.phone || tx.supplierPhone || "";
+      const qtyDisplay = tx.txKind === "purchase" || tx.txKind === "return" ? String(tx.qty || 1) : "-";
+      const extraChannel = tx.txKind === "payment" ? channelLabel(tx.channel || "cash", tx.accountName) : "";
+      const subDetail = [extraChannel, tx.note].filter(Boolean).join(" • ");
+
+      return `
+        <tr>
+          <td>${escapeHtml(formatDisplayDate(tx.isoDate))}</td>
+          <td>
+            <strong>${escapeHtml(supName)}</strong>
+            ${supPhone ? `<span class="sub-cell">${escapeHtml(supPhone)}</span>` : ""}
+          </td>
+          <td>
+            ${escapeHtml(tx.item || kindLabelMap[tx.txKind] || "-")}
+            ${subDetail ? `<span class="sub-cell">${escapeHtml(subDetail)}</span>` : ""}
+          </td>
+          <td><span class="badge ${escapeHtml(tx.txKind)}">${kindLabelMap[tx.txKind] || escapeHtml(tx.txKind)}</span></td>
+          <td class="num">${escapeHtml(qtyDisplay)}</td>
+          <td class="num">${tx.bill > 0 ? formatMoney(tx.bill) : "-"}</td>
+          <td class="num">${tx.adj > 0 ? formatMoney(tx.adj) : "-"}</td>
+          <td class="num"><strong>${formatMoney(tx.runningDue)}</strong></td>
+          <td><button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(tx.id)}" data-delete-label="supplier entry">Delete</button></td>
+        </tr>
+      `;
+    })
+    .join("");
 }
 
 // ---------- Form Submissions & Event Delegation ----------
@@ -1907,7 +2359,7 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
     compactSidebar: document.getElementById("set-compact-sidebar").checked
   };
 
-  localStorage.setItem(`rafin_compact_${state.user.uid}`, newSettings.compactSidebar ? "1" : "0");
+  safeStorageSet(`rafin_compact_${state.user.uid}`, newSettings.compactSidebar ? "1" : "0");
 
   try {
     if (state.settingDoc) {
@@ -1980,6 +2432,145 @@ document.getElementById("rep-print-btn").addEventListener("click", () => {
   window.print();
 });
 
+// 8. Supplier & Supplier Ledger Forms
+document.getElementById("supplier-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const name = document.getElementById("sup-name").value.trim();
+  const phone = document.getElementById("sup-phone").value.trim();
+  const address = document.getElementById("sup-address").value.trim();
+  const openingDue = parseFloat(document.getElementById("sup-opening").value) || 0;
+
+  if (!name || !phone) return;
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "supplier",
+      name,
+      phone,
+      address,
+      openingDue,
+      createdAt: serverTimestamp()
+    });
+    e.target.reset();
+    document.getElementById("sup-opening").value = "0";
+    showToast("Supplier added", "success");
+  } catch (err) {
+    showToast("Error adding supplier: " + err.message, "error");
+  }
+});
+
+function autoCalcSupplierAmount() {
+  const kind = document.getElementById("sup-tx-kind").value;
+  if (kind !== "purchase" && kind !== "return") return;
+  const unitPrice = parseFloat(document.getElementById("sup-tx-unit-price").value);
+  const qty = parseFloat(document.getElementById("sup-tx-qty").value) || 0;
+  if (unitPrice > 0 && qty > 0) {
+    document.getElementById("sup-tx-amount").value = (unitPrice * qty).toFixed(2);
+  }
+}
+
+document.getElementById("sup-tx-kind").addEventListener("change", syncSupplierTxFormFields);
+document.getElementById("sup-tx-channel").addEventListener("change", () => {
+  syncChannelAccountPicker("sup-tx-channel", "sup-tx-account-wrap", "sup-tx-account");
+});
+document.getElementById("sup-tx-qty").addEventListener("input", autoCalcSupplierAmount);
+document.getElementById("sup-tx-unit-price").addEventListener("input", autoCalcSupplierAmount);
+
+document.getElementById("supplier-tx-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const supplierId = document.getElementById("sup-tx-supplier").value;
+  const supplier = state.suppliers.find((s) => s.id === supplierId);
+  if (!supplier) {
+    showToast("Please add a supplier first", "error");
+    return;
+  }
+
+  const txKind = document.getElementById("sup-tx-kind").value;
+  const isoDate = document.getElementById("sup-tx-date").value || todayISO();
+  const item = document.getElementById("sup-tx-item").value.trim();
+  const qty = parseFloat(document.getElementById("sup-tx-qty").value) || 0;
+  const unitPrice = parseFloat(document.getElementById("sup-tx-unit-price").value) || 0;
+  const amount = parseFloat(document.getElementById("sup-tx-amount").value);
+  const note = document.getElementById("sup-tx-note").value.trim();
+  const meta =
+    txKind === "payment"
+      ? getSelectedAccountMeta("sup-tx-channel", "sup-tx-account")
+      : { channel: "", accountId: "", accountName: "" };
+
+  if (!(amount > 0)) {
+    showToast("Enter a valid amount", "error");
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "supplier_tx",
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      supplierPhone: supplier.phone || "",
+      txKind,
+      item,
+      qty: txKind === "purchase" || txKind === "return" ? qty || 1 : 0,
+      unitPrice: txKind === "purchase" || txKind === "return" ? unitPrice : 0,
+      amount,
+      note,
+      ...meta,
+      isoDate,
+      date: formatDisplayDate(isoDate),
+      createdAt: serverTimestamp()
+    });
+    document.getElementById("sup-tx-item").value = "";
+    document.getElementById("sup-tx-qty").value = "1";
+    document.getElementById("sup-tx-unit-price").value = "";
+    document.getElementById("sup-tx-amount").value = "";
+    document.getElementById("sup-tx-note").value = "";
+    document.getElementById("sup-tx-date").value = todayISO();
+    showToast("Supplier ledger entry saved", "success");
+  } catch (err) {
+    showToast("Error saving supplier entry: " + err.message, "error");
+  }
+});
+
+function exportSupplierCsv() {
+  const { statsBySupplier, enrichedTxs } = buildSupplierLedgerModel();
+  const selectedFilterSup = document.getElementById("sup-filter-supplier")?.value || "all";
+  const rows = enrichedTxs
+    .filter((tx) => selectedFilterSup === "all" || tx.supplierId === selectedFilterSup)
+    .map((tx) => {
+      const sup = statsBySupplier[tx.supplierId]?.supplier;
+      return [
+        tx.isoDate,
+        sup?.name || tx.supplierName || "",
+        sup?.phone || tx.supplierPhone || "",
+        tx.txKind.toUpperCase(),
+        tx.item || "",
+        tx.txKind === "purchase" || tx.txKind === "return" ? tx.qty || 1 : "",
+        tx.bill.toFixed(2),
+        tx.adj.toFixed(2),
+        tx.runningDue.toFixed(2),
+        tx.note || ""
+      ];
+    });
+
+  const headers = ["Date", "Supplier", "Phone", "Type", "Item / Ref", "Qty", "Purchase", "Paid / Adj", "Running Due", "Note"];
+  const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n");
+  downloadBlob(csv, `supplier-ledger-${todayISO()}.csv`, "text/csv;charset=utf-8;");
+}
+
+document.getElementById("sup-export-btn").addEventListener("click", exportSupplierCsv);
+document.getElementById("sup-reset-btn").addEventListener("click", () => {
+  document.getElementById("sup-filter-supplier").value = "all";
+  document.getElementById("sup-filter-kind").value = "all";
+  document.getElementById("sup-tx-search").value = "";
+  document.getElementById("sup-from").value = "";
+  document.getElementById("sup-to").value = "";
+  renderAll();
+});
+
 // ---------- Filter Listeners & Table Actions ----------
 
 [
@@ -1992,6 +2583,12 @@ document.getElementById("rep-print-btn").addEventListener("click", () => {
   "led-channel",
   "led-from",
   "led-to",
+  "sup-search",
+  "sup-filter-supplier",
+  "sup-filter-kind",
+  "sup-tx-search",
+  "sup-from",
+  "sup-to",
   "cour-search",
   "cour-filter-status",
   "sale-search",
@@ -2017,6 +2614,32 @@ document.getElementById("led-reset-btn").addEventListener("click", () => {
 
 // Global delegated click & change handlers for dynamic table rows
 document.getElementById("main-content").addEventListener("click", async (e) => {
+  const supViewBtn = e.target.closest("[data-sup-view-id]");
+  if (supViewBtn) {
+    const sel = document.getElementById("sup-filter-supplier");
+    if (sel) sel.value = supViewBtn.dataset.supViewId;
+    renderSupplierLedgerView();
+    document.getElementById("supplier-statement-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+
+  const supActionBtn = e.target.closest("[data-sup-action-id]");
+  if (supActionBtn) {
+    const supSel = document.getElementById("sup-tx-supplier");
+    const kindSel = document.getElementById("sup-tx-kind");
+    if (supSel) supSel.value = supActionBtn.dataset.supActionId;
+    if (kindSel) kindSel.value = supActionBtn.dataset.supActionKind || "purchase";
+    syncSupplierTxFormFields();
+    const formEl = document.getElementById("supplier-tx-form");
+    formEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const targetInput =
+      supActionBtn.dataset.supActionKind === "payment" || supActionBtn.dataset.supActionKind === "discount"
+        ? document.getElementById("sup-tx-amount")
+        : document.getElementById("sup-tx-item");
+    if (targetInput) setTimeout(() => targetInput.focus(), 120);
+    return;
+  }
+
   const delBtn = e.target.closest("[data-delete-id]");
   if (delBtn) {
     deleteFirestoreDoc(delBtn.dataset.deleteId, delBtn.dataset.deleteLabel || "record");
@@ -2063,3 +2686,4 @@ document.getElementById("main-content").addEventListener("change", async (e) => 
 });
 
 wireSidebarAndNavigation();
+window.__accountsAppReady = true;
