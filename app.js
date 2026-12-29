@@ -6,14 +6,15 @@ import {
   getFirestore, collection, addDoc, deleteDoc, doc, query, where, orderBy, onSnapshot, serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
-// ⚠️ Ekhane apnar Firebase Console theke copy kora config bosan
+// Apnar Firebase project configuration
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyB3yACjhU5Fy3CkP_EpRn7L65onLEfY2PM",
+  authDomain: "accounts-6cc17.firebaseapp.com",
+  projectId: "accounts-6cc17",
+  storageBucket: "accounts-6cc17.firebasestorage.app",
+  messagingSenderId: "629377583364",
+  appId: "1:629377583364:web:c8d8091a05f40d6b0b2851",
+  measurementId: "G-72G6C6XX41"
 };
 
 // Initialize Firebase
