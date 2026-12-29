@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -508,16 +508,12 @@
                     <label for="sup-tx-qty">Quantity</label>
                     <input type="number" id="sup-tx-qty" step="1" min="0" value="1">
                   </div>
-                  <div class="field" id="sup-tx-unit-wrap">
-                    <label for="sup-tx-unit-price">Unit Price (Opt.)</label>
-                    <input type="number" id="sup-tx-unit-price" step="0.01" min="0" placeholder="Auto-calc">
-                  </div>
-                </div>
-                <div class="form-row">
                   <div class="field">
                     <label for="sup-tx-amount" id="sup-tx-amount-label">Purchase Amount</label>
                     <input type="number" id="sup-tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
                   </div>
+                </div>
+                <div class="form-row">
                   <div class="field hidden" id="sup-tx-channel-wrap">
                     <label for="sup-tx-channel">Paid From</label>
                     <select id="sup-tx-channel">
@@ -1453,7 +1449,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js?v=5"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
