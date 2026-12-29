@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HisabPro — Company Accounts & Reports</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+      background: radial-gradient(circle at top right, #eef2ff 0%, #f8fafc 45%, #fdf2f8 100%);
+      min-height: 100vh;
+    }
+    .sidebar-grad {
+      background: linear-gradient(165deg, #1e1b4b 0%, #312e81 48%, #5b21b6 100%);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="no-print sidebar-grad text-white w-72 fixed inset-y-0 left-0 z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between p-5 shadow-2xl">
+      <div>
+        <div class="flex items-center justify-between mb-8">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-pink-500 to-indigo-400 flex items-center justify-center shadow-lg">
+              <i data-lucide="wallet-cards" class="w-6 h-6 text-white"></i>
+            </div>
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">HisabPro</h1>
+              <p class="text-xs text-indigo-200">Company Accounts Suite</p>
+            </div>
+          </div>
+          <button onclick="toggleSidebar()" class="lg:hidden text-indigo-200 hover:text-white">
+            <i data-lucide="x" class="w-6 h-6"></i>
+          </button>
+        </div>
+
+        <nav class="space-y-1.5">
+          <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-white/15 text-white shadow-sm">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+          </button>
+          <button data-tab="transactions" onclick="switchTab('transactions')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-indigo-100 hover:bg-white/10">
+            <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Income & Expense
+          </button>
+          <button data-tab="accounts" onclick="switchTab('accounts')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-indigo-100 hover:bg-white/10">
+            <i data-lucide="landmark" class="w-4 h-4"></i> Assets & Liabilities
+          </button>
+          <button data-tab="reports" onclick="switchTab('reports')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-indigo-100 hover:bg-white/10">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Financial Reports
+          </button>
+        </nav>
+      </div>
+
+      <div class="bg-white/10 rounded-2xl p-4 border border-white/15">
+        <div class="flex items-center gap-2 text-xs font-semibold mb-1">
+          <span id="dbDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="dbStatus">Connecting...</span>
+        </div>
+        <p class="text-[11px] text-indigo-200 leading-relaxed">
+          Firebase Firestore synced when config is set; local fallback active otherwise.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 lg:ml-72 flex flex-col min-w-0">
+      <!-- Topbar -->
+      <header class="no-print sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-100 text-slate-700">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 id="pageTitle" class="text-xl font-bold text-slate-900">Dashboard</h2>
+            <p class="text-xs text-slate-500">আয়, ব্যয়, সম্পদ, দায় ও স্বয়ংক্রিয় রিপোর্ট</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> CSV
+          </button>
+          <button onclick="openTxModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-md hover:opacity-95 flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i> New Entry
+          </button>
+        </div>
+      </header>
+
+      <main class="p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <!-- DASHBOARD -->
+        <section id="tab-dashboard" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/20">
+              <div class="flex justify-between items-start">
+                <span class="text-xs uppercase tracking-wider font-semibold text-emerald-100">Total Income</span>
+                <i data-lucide="trending-up" class="w-5 h-5 text-emerald-100"></i>
+              </div>
+              <div id="kpiIncome" class="text-2xl font-extrabold mt-2">৳0</div>
+            </div>
+
+            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-rose-500 to-pink-600 shadow-lg shadow-rose-500/20">
+              <div class="flex justify-between items-start">
+                <span class="text-xs uppercase tracking-wider font-semibold text-rose-100">Total Expense</span>
+                <i data-lucide="trending-down" class="w-5 h-5 text-rose-100"></i>
+              </div>
+              <div id="kpiExpense" class="text-2xl font-extrabold mt-2">৳0</div>
+            </div>
+
+            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">
+              <div class="flex justify-between items-start">
+                <span class="text-xs uppercase tracking-wider font-semibold text-indigo-100">Net Profit / Loss</span>
+                <i data-lucide="scale" class="w-5 h-5 text-indigo-100"></i>
+              </div>
+              <div id="kpiProfit" class="text-2xl font-extrabold mt-2">৳0</div>
+            </div>
+
+            <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-amber-500 to-orange-600 shadow-lg shadow-amber-500/20">
+              <div class="flex justify-between items-start">
+                <span class="text-xs uppercase tracking-wider font-semibold text-amber-100">Net Equity</span>
+                <i data-lucide="gem" class="w-5 h-5 text-amber-100"></i>
+              </div>
+              <div id="kpiEquity" class="text-2xl font-extrabold mt-2">৳0</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="glass-card rounded-2xl p-5 lg:col-span-2 shadow-sm">
+              <h3 class="font-bold text-slate-800 mb-4">Cashflow Overview</h3>
+              <canvas id="cashflowChart" height="120"></canvas>
+            </div>
+            <div class="glass-card rounded-2xl p-5 shadow-sm">
+              <h3 class="font-bold text-slate-800 mb-4">Assets vs Liabilities</h3>
+              <canvas id="balanceChart" height="180"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-slate-800">Recent Transactions</h3>
+              <button onclick="switchTab('transactions')" class="text-xs font-semibold text-indigo-600 hover:underline">View all</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="text-xs uppercase text-slate-500 border-b">
+                  <tr>
+                    <th class="py-2.5 pr-4">Date</th>
+                    <th class="py-2.5 pr-4">Title</th>
+                    <th class="py-2.5 pr-4">Category</th>
+                    <th class="py-2.5 pr-4">Method</th>
+                    <th class="py-2.5 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody id="recentTxBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TRANSACTIONS -->
+        <section id="tab-transactions" class="hidden space-y-5">
+          <div class="glass-card rounded-2xl p-5 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+            <div class="flex flex-wrap gap-2">
+              <input id="searchTx" oninput="renderAll()" type="text" placeholder="Search title or category..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm w-60 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <select id="filterType" onchange="renderAll()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="all">All Types</option>
+                <option value="income">Income Only</option>
+                <option value="expense">Expense Only</option>
+              </select>
+            </div>
+            <button onclick="openTxModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">+ Add Transaction</button>
+          </div>
+
+          <div class="glass-card rounded-2xl p-5 shadow-sm overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs uppercase text-slate-500 border-b">
+                <tr>
+                  <th class="py-3 pr-4">Date</th>
+                  <th class="py-3 pr-4">Type</th>
+                  <th class="py-3 pr-4">Title</th>
+                  <th class="py-3 pr-4">Category</th>
+                  <th class="py-3 pr-4">Method</th>
+                  <th class="py-3 pr-4 text-right">Amount</th>
+                  <th class="py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="allTxBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ASSETS & LIABILITIES -->
+        <section id="tab-accounts" class="hidden space-y-5">
+          <div class="flex justify-between items-center">
+            <h3 class="text-lg font-bold text-slate-800">Assets & Liabilities Register</h3>
+            <button onclick="openAccModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-purple-600 text-white hover:bg-purple-700">+ Add Asset / Liability</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass-card rounded-2xl p-5 shadow-sm">
+              <h4 class="font-bold text-emerald-700 mb-3 flex items-center gap-2"><i data-lucide="building-2" class="w-4 h-4"></i> Assets (সম্পদ)</h4>
+              <div id="assetsList" class="space-y-2.5"></div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 shadow-sm">
+              <h4 class="font-bold text-rose-700 mb-3 flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4"></i> Liabilities (দায়)</h4>
+              <div id="liabilitiesList" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- REPORTS -->
+        <section id="tab-reports" class="hidden space-y-6">
+          <div class="flex justify-between items-center no-print">
+            <h3 class="text-lg font-bold text-slate-800">Automated Financial Statements</h3>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-2">
+              <i data-lucide="printer" class="w-4 h-4"></i> Print Report
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass-card rounded-2xl p-6 shadow-sm space-y-3">
+              <h4 class="text-base font-extrabold text-indigo-900 border-b pb-2">Profit & Loss Statement</h4>
+              <div class="flex justify-between text-sm"><span>Total Income</span><span id="repIncome" class="font-bold text-emerald-600">৳0</span></div>
+              <div class="flex justify-between text-sm"><span>Total Expense</span><span id="repExpense" class="font-bold text-rose-600">৳0</span></div>
+              <div class="flex justify-between text-base font-extrabold border-t pt-2"><span>Net Profit / Loss</span><span id="repProfit">৳0</span></div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-6 shadow-sm space-y-3">
+              <h4 class="text-base font-extrabold text-indigo-900 border-b pb-2">Balance Sheet Summary</h4>
+              <div class="flex justify-between text-sm"><span>Total Assets</span><span id="repAssets" class="font-bold text-emerald-600">৳0</span></div>
+              <div class="flex justify-between text-sm"><span>Total Liabilities</span><span id="repLiabilities" class="font-bold text-rose-600">৳0</span></div>
+              <div class="flex justify-between text-base font-extrabold border-t pt-2"><span>Owner's Equity</span><span id="repEquity" class="text-indigo-700">৳0</span></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Transaction Modal -->
+  <div id="txModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-lg">Add Income / Expense</h3>
+        <button onclick="closeTxModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveTx(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <select id="txType" class="px-3 py-2.5 rounded-xl border text-sm">
+            <option value="income">Income (আয়)</option>
+            <option value="expense">Expense (ব্যয়)</option>
+          </select>
+          <input id="txDate" type="date" required class="px-3 py-2.5 rounded-xl border text-sm" />
+        </div>
+        <input id="txTitle" type="text" required placeholder="Description (e.g. Client Invoice, Office Rent)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+        <div class="grid grid-cols-2 gap-3">
+          <input id="txCategory" type="text" required placeholder="Category (Sales, Salary)" class="px-3 py-2.5 rounded-xl border text-sm" />
+          <select id="txMethod" class="px-3 py-2.5 rounded-xl border text-sm">
+            <option value="Cash">Cash</option>
+            <option value="Bank">Bank</option>
+            <option value="bKash/Nagad">bKash/Nagad</option>
+          </select>
+        </div>
+        <input id="txAmount" type="number" min="1" step="0.01" required placeholder="Amount (৳)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Save Entry</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Asset/Liability Modal -->
+  <div id="accModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-lg">Add Asset / Liability</h3>
+        <button onclick="closeAccModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveAcc(event)" class="space-y-3">
+        <select id="accKind" class="w-full px-3 py-2.5 rounded-xl border text-sm">
+          <option value="asset">Asset (সম্পদ)</option>
+          <option value="liability">Liability (দায়)</option>
+        </select>
+        <input id="accName" type="text" required placeholder="Name (e.g. Laptops, Bank Loan)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+        <input id="accValue" type="number" min="0" step="0.01" required placeholder="Value (৳)" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-600 text-white font-semibold hover:bg-purple-700">Save Item</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // REPLACE WITH YOUR OWN FIREBASE CONFIG
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const STORAGE_KEY = "hisabpro_local_v1";
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
+      transactions: [
+        { id: "1", type: "income", date: "2026-12-01", title: "Web Project Retainer", category: "Service", method: "Bank", amount: 85000 },
+        { id: "2", type: "expense", date: "2026-12-05", title: "Office Rent", category: "Rent", method: "Cash", amount: 22000 },
+        { id: "3", type: "expense", date: "2026-12-10", title: "Internet & Cloud", category: "Utility", method: "bKash/Nagad", amount: 4500 }
+      ],
+      accounts: [
+        { id: "a1", kind: "asset", name: "Cash & Bank Reserve", value: 160000 },
+        { id: "a2", kind: "asset", name: "Workstations & Laptops", value: 140000 },
+        { id: "l1", kind: "liability", name: "Equipment Loan", value: 50000 }
+      ]
+    };
+
+    let db = null, uid = null, cashChart = null, balChart = null;
+    const fmt = (n) => "৳" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    window.toggleSidebar = () => document.getElementById("sidebar").classList.toggle("-translate-x-full");
+    window.switchTab = (tab) => {
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.classList.toggle("bg-white/15", active);
+        b.classList.toggle("text-white", active);
+      });
+      document.getElementById("pageTitle").textContent = tab.charAt(0).toUpperCase() + tab.slice(1);
+      document.getElementById("sidebar").classList.add("-translate-x-full");
+    };
+
+    window.openTxModal = () => {
+      document.getElementById("txDate").valueAsDate = new Date();
+      document.getElementById("txModal").classList.remove("hidden");
+    };
+    window.closeTxModal = () => document.getElementById("txModal").classList.add("hidden");
+    window.openAccModal = () => document.getElementById("accModal").classList.remove("hidden");
+    window.closeAccModal = () => document.getElementById("accModal").classList.add("hidden");
+
+    window.saveTx = async (e) => {
+      e.preventDefault();
+      const item = {
+        type: document.getElementById("txType").value,
+        date: document.getElementById("txDate").value,
+        title: document.getElementById("txTitle").value.trim(),
+        category: document.getElementById("txCategory").value.trim(),
+        method: document.getElementById("txMethod").value,
+        amount: Number(document.getElementById("txAmount").value)
+      };
+      if (db && uid) {
+        await addDoc(collection(db, "users", uid, "transactions"), item);
+      } else {
+        state.transactions.unshift({ id: String(Date.now()), ...item });
+        saveLocal();
+      }
+      e.target.reset();
+      closeTxModal();
+    };
+
+    window.saveAcc = async (e) => {
+      e.preventDefault();
+      const item = {
+        kind: document.getElementById("accKind").value,
+        name: document.getElementById("accName").value.trim(),
+        value: Number(document.getElementById("accValue").value)
+      };
+      if (db && uid) {
+        await addDoc(collection(db, "users", uid, "accounts"), item);
+      } else {
+        state.accounts.push({ id: String(Date.now()), ...item });
+        saveLocal();
+      }
+      e.target.reset();
+      closeAccModal();
+    };
+
+    window.deleteTx = async (id) => {
+      if (db && uid) await deleteDoc(doc(db, "users", uid, "transactions", id));
+      else { state.transactions = state.transactions.filter(t => t.id !== id); saveLocal(); }
+    };
+
+    window.deleteAcc = async (id) => {
+      if (db && uid) await deleteDoc(doc(db, "users", uid, "accounts", id));
+      else { state.accounts = state.accounts.filter(a => a.id !== id); saveLocal(); }
+    };
+
+    window.exportCSV = () => {
+      const rows = [["Date", "Type", "Title", "Category", "Method", "Amount"]];
+      state.transactions.forEach(t => rows.push([t.date, t.type, t.title, t.category, t.method, t.amount]));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "hisabpro-transactions.csv";
+      a.click();
+    };
+
+    function renderCharts(income, expense, assets, liabilities) {
+      const cCtx = document.getElementById("cashflowChart");
+      const bCtx = document.getElementById("balanceChart");
+      if (cashChart) cashChart.destroy();
+      if (balChart) balChart.destroy();
+
+      cashChart = new Chart(cCtx, {
+        type: "bar",
+        data: {
+          labels: ["Income", "Expense", "Net Profit"],
+          datasets: [{
+            data: [income, expense, Math.max(0, income - expense)],
+            backgroundColor: ["#10b981", "#f43f5e", "#6366f1"],
+            borderRadius: 10
+          }]
+        },
+        options: { plugins: { legend: { display: false } } }
+      });
+
+      balChart = new Chart(bCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["Assets", "Liabilities"],
+          datasets: [{
+            data: [assets, liabilities],
+            backgroundColor: ["#f59e0b", "#ef4444"]
+          }]
+        }
+      });
+    }
+
+    function renderAll() {
+      const income = state.transactions.filter(t => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+      const expense = state.transactions.filter(t => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+      const profit = income - expense;
+      const assets = state.accounts.filter(a => a.kind === "asset").reduce((s, a) => s + Number(a.value), 0);
+      const liabilities = state.accounts.filter(a => a.kind === "liability").reduce((s, a) => s + Number(a.value), 0);
+      const equity = assets - liabilities;
+
+      document.getElementById("kpiIncome").textContent = fmt(income);
+      document.getElementById("kpiExpense").textContent = fmt(expense);
+      document.getElementById("kpiProfit").textContent = fmt(profit);
+      document.getElementById("kpiEquity").textContent = fmt(equity);
+
+      document.getElementById("repIncome").textContent = fmt(income);
+      document.getElementById("repExpense").textContent = fmt(expense);
+      document.getElementById("repProfit").textContent = fmt(profit);
+      document.getElementById("repAssets").textContent = fmt(assets);
+      document.getElementById("repLiabilities").textContent = fmt(liabilities);
+      document.getElementById("repEquity").textContent = fmt(equity);
+
+      const recent = state.transactions.slice(0, 5);
+      document.getElementById("recentTxBody").innerHTML = recent.map(t => `
+        <tr>
+          <td class="py-2.5 pr-4 text-slate-500">${t.date}</td>
+          <td class="py-2.5 pr-4 font-semibold">${t.title}</td>
+          <td class="py-2.5 pr-4"><span class="px-2.5 py-1 rounded-full text-xs bg-indigo-50 text-indigo-700">${t.category}</span></td>
+          <td class="py-2.5 pr-4 text-xs text-slate-600">${t.method}</td>
+          <td class="py-2.5 text-right font-bold ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}">
+            ${t.type === "income" ? "+" : "-"}${fmt(t.amount)}
+          </td>
+        </tr>
+      `).join("");
+
+      const q = (document.getElementById("searchTx")?.value || "").toLowerCase();
+      const ft = document.getElementById("filterType")?.value || "all";
+      const filtered = state.transactions.filter(t =>
+        (ft === "all" || t.type === ft) &&
+        (!q || t.title.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
+      );
+
+      document.getElementById("allTxBody").innerHTML = filtered.map(t => `
+        <tr>
+          <td class="py-2.5 pr-4 text-slate-500">${t.date}</td>
+          <td class="py-2.5 pr-4"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${t.type === "income" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}">${t.type}</span></td>
+          <td class="py-2.5 pr-4 font-semibold">${t.title}</td>
+          <td class="py-2.5 pr-4">${t.category}</td>
+          <td class="py-2.5 pr-4">${t.method}</td>
+          <td class="py-2.5 pr-4 text-right font-bold ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}">${fmt(t.amount)}</td>
+          <td class="py-2.5 text-right"><button onclick="deleteTx('${t.id}')" class="text-rose-500 hover:underline text-xs">Delete</button></td>
+        </tr>
+      `).join("");
+
+      const renderAcc = (kind, elId) => {
+        const items = state.accounts.filter(a => a.kind === kind);
+        document.getElementById(elId).innerHTML = items.map(a => `
+          <div class="flex justify-between items-center p-3 rounded-xl bg-slate-50 border">
+            <span class="font-medium text-sm">${a.name}</span>
+            <div class="flex items-center gap-3">
+              <span class="font-bold text-sm">${fmt(a.value)}</span>
+              <button onclick="deleteAcc('${a.id}')" class="text-xs text-rose-500 hover:underline">Del</button>
+            </div>
+          </div>
+        `).join("") || `<p class="text-xs text-slate-400">No entries yet.</p>`;
+      };
+      renderAcc("asset", "assetsList");
+      renderAcc("liability", "liabilitiesList");
+
+      renderCharts(income, expense, assets, liabilities);
+      lucide.createIcons();
+    }
+
+    // Init Firebase if configured
+    if (!firebaseConfig.apiKey.startsWith("YOUR_")) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+        signInAnonymously(auth).catch(() => {});
+        onAuthStateChanged(auth, (user) => {
+          if (!user) return;
+          uid = user.uid;
+          document.getElementById("dbDot").className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+          document.getElementById("dbStatus").textContent = "Firebase Connected";
+
+          onSnapshot(query(collection(db, "users", uid, "transactions"), orderBy("date", "desc")), (snap) => {
+            state.transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderAll();
+          });
+          onSnapshot(collection(db, "users", uid, "accounts"), (snap) => {
+            state.accounts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderAll();
+          });
+        });
+      } catch {
+        document.getElementById("dbStatus").textContent = "Local Mode";
+      }
+    } else {
+      document.getElementById("dbStatus").textContent = "Local Demo Mode";
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
