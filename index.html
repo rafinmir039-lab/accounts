@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -762,42 +762,38 @@
         <!-- 5. COURIER VIEW -->
         <section id="view-courier" class="view-panel">
           <div class="summary-grid cols-4">
-            <div class="card">
-              <h4>Total Parcels</h4>
-              <h3 id="cour-total-count">0</h3>
-            </div>
             <div class="card accent">
-              <h4>Pending / In Transit COD</h4>
-              <h3 id="cour-pending-cod">৳ 0.00</h3>
+              <h4>Total Parcel Sent</h4>
+              <h3 id="cour-total-sent">৳ 0.00</h3>
+              <p id="cour-today-sent-note" class="card-meta">Today: ৳ 0.00</p>
+            </div>
+            <div class="card balance">
+              <h4>Total Quantity</h4>
+              <h3 id="cour-total-qty">0</h3>
+              <p id="cour-today-qty-note" class="card-meta">Today: 0 pcs</p>
             </div>
             <div class="card income">
-              <h4>Delivered COD</h4>
-              <h3 id="cour-delivered-cod">৳ 0.00</h3>
+              <h4>Collected (Tule Anci)</h4>
+              <h3 id="cour-total-collected">৳ 0.00</h3>
+              <p id="cour-today-collected-note" class="card-meta">Today: ৳ 0.00</p>
             </div>
             <div class="card expense">
-              <h4>Delivery Charges</h4>
-              <h3 id="cour-total-charge">৳ 0.00</h3>
+              <h4>Pending at Courier</h4>
+              <h3 id="cour-pending-cod">৳ 0.00</h3>
+              <p id="cour-total-charge-note" class="card-meta">Charges: ৳ 0.00</p>
             </div>
           </div>
 
           <form id="courier-form" class="form-card">
             <div class="card-head">
-              <h3>Add Courier / Parcel Booking</h3>
-              <span class="hint">Track COD parcels &amp; delivery charges</span>
+              <h3>Daily Courier Entry (Manual)</h3>
+              <span class="hint">Ajke koto takar parcel dilen, koto quantity, ar koto taka tule anlen</span>
             </div>
             <div class="form-row">
               <div class="field">
-                <label for="cour-customer">Customer Name</label>
-                <input type="text" id="cour-customer" placeholder="Customer full name" required>
-              </div>
-              <div class="field">
-                <label for="cour-phone">Phone Number</label>
-                <input type="text" id="cour-phone" placeholder="01XXXXXXXXX" required>
-              </div>
-              <div class="field">
                 <label for="cour-service">Courier Service</label>
                 <select id="cour-service">
-                  <option value="Steadfast">Steadfast</option>
+                  <option value="Steadfast" selected>Steadfast</option>
                   <option value="Pathao">Pathao</option>
                   <option value="RedX">RedX</option>
                   <option value="Sundarban">Sundarban</option>
@@ -808,36 +804,29 @@
                 </select>
               </div>
               <div class="field">
-                <label for="cour-tracking">Tracking / Consignment ID</label>
-                <input type="text" id="cour-tracking" placeholder="e.g. SF-102938">
+                <label for="cour-date">Date</label>
+                <input type="date" id="cour-date" required>
+              </div>
+              <div class="field">
+                <label for="cour-qty">Parcel Quantity</label>
+                <input type="number" id="cour-qty" placeholder="0" step="1" min="0" value="0">
+              </div>
+              <div class="field">
+                <label for="cour-sent">Parcel Sent Amount (৳)</label>
+                <input type="number" id="cour-sent" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
             </div>
             <div class="form-row">
               <div class="field">
-                <label for="cour-cod">COD Amount</label>
-                <input type="number" id="cour-cod" placeholder="0.00" step="0.01" min="0" required>
+                <label for="cour-collected">Collected / Tule Anci (৳)</label>
+                <input type="number" id="cour-collected" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
               <div class="field">
-                <label for="cour-charge">Delivery Charge</label>
+                <label for="cour-charge">Delivery Charge (Opt.)</label>
                 <input type="number" id="cour-charge" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
               <div class="field">
-                <label for="cour-status">Status</label>
-                <select id="cour-status">
-                  <option value="pending">Pending</option>
-                  <option value="in_transit">In Transit</option>
-                  <option value="delivered">Delivered</option>
-                  <option value="returned">Returned</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="cour-date">Booking Date</label>
-                <input type="date" id="cour-date" required>
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="field">
-                <label for="cour-channel">Settlement Channel</label>
+                <label for="cour-channel">Received Into</label>
                 <select id="cour-channel">
                   <option value="cash">Cash</option>
                   <option value="bank">Bank Account</option>
@@ -848,47 +837,61 @@
                 <label for="cour-account">Select Account</label>
                 <select id="cour-account"></select>
               </div>
+            </div>
+            <div class="form-row">
               <div class="field field-wide">
-                <label for="cour-address">Delivery Address / Note</label>
-                <input type="text" id="cour-address" placeholder="Area, district, or parcel note">
+                <label for="cour-note">Note / Ref (Optional)</label>
+                <input type="text" id="cour-note" placeholder="e.g. Steadfast daily batch, return 2 pcs, invoice ref">
               </div>
               <div class="field field-action">
-                <button type="submit" class="btn primary">Save Parcel</button>
+                <button type="submit" class="btn primary">Save Courier Entry</button>
               </div>
             </div>
             <label class="checkbox-inline">
               <input type="checkbox" id="cour-sync" checked>
-              <span>When Delivered, automatically count COD as Income and Delivery Charge as Expense in Ledger &amp; Balance</span>
+              <span>Automatically add Collected (Tule Anci) as Income and Delivery Charge as Expense in Ledger &amp; Balance</span>
             </label>
           </form>
 
-          <div class="table-container">
+          <div id="cour-service-grid" class="account-cards-grid"></div>
+
+          <div id="courier-table-card" class="table-container">
             <div class="toolbar">
-              <h3>Courier Shipments</h3>
+              <h3>Courier Daily History</h3>
               <div class="toolbar-controls">
-                <input type="search" id="cour-search" placeholder="Search customer, phone, tracking...">
-                <select id="cour-filter-status">
-                  <option value="all">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="in_transit">In Transit</option>
-                  <option value="delivered">Delivered</option>
-                  <option value="returned">Returned</option>
+                <input type="search" id="cour-search" placeholder="Search courier, note...">
+                <select id="cour-filter-service">
+                  <option value="all">All Couriers</option>
+                  <option value="Steadfast">Steadfast</option>
+                  <option value="Pathao">Pathao</option>
+                  <option value="RedX">RedX</option>
+                  <option value="Sundarban">Sundarban</option>
+                  <option value="SA Paribahan">SA Paribahan</option>
+                  <option value="Paperfly">Paperfly</option>
+                  <option value="eCourier">eCourier</option>
+                  <option value="Other">Other</option>
                 </select>
+                <input type="date" id="cour-from" title="From date">
+                <input type="date" id="cour-to" title="To date">
+                <button type="button" id="cour-reset-btn" class="btn secondary btn-sm">Reset</button>
+                <button type="button" id="cour-export-btn" class="btn primary btn-sm">Export CSV</button>
               </div>
             </div>
             <table>
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Customer</th>
-                  <th>Courier &amp; Tracking</th>
-                  <th class="num">COD</th>
-                  <th class="num">Charge</th>
-                  <th>Status</th>
+                  <th>Courier Service</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Parcel Sent (৳)</th>
+                  <th class="num">Collected (৳)</th>
+                  <th class="num">Charge (৳)</th>
+                  <th>Channel &amp; Note</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody id="courier-list"></tbody>
+              <tfoot id="cour-table-foot"></tfoot>
             </table>
           </div>
         </section>
@@ -1664,7 +1667,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
