@@ -2069,23 +2069,23 @@ function renderReportView(summary) {
     <div><span>Branch Fixed Assets Value</span><strong>${formatMoney(totalAssetsVal)}</strong></div>
   `;
 
-  // Today's Cash & Closing Report (Ajker Hisab)
+  // Today's Top Sheet summary
   const todayStats = renderDailySummaryTarget(summary, {
     inId: "rep-today-in",
     outId: "rep-today-out",
     netId: "rep-today-net",
     availId: "rep-available-balance"
   });
-  document.getElementById("rep-today-date-label").textContent = `Today: ${formatDisplayDate(todayStats.today)}`;
-  document.getElementById("rep-today-in-note").textContent = `${todayStats.todayInCount} income entr${todayStats.todayInCount === 1 ? "y" : "ies"}`;
-  document.getElementById("rep-today-out-note").textContent = `${todayStats.todayOutCount} expense entr${todayStats.todayOutCount === 1 ? "y" : "ies"}`;
+  document.getElementById("rep-today-date-label").textContent = `Date: ${formatDisplayDate(todayStats.today)}`;
+  document.getElementById("rep-today-in-note").textContent = `${todayStats.todayInCount} credit entr${todayStats.todayInCount === 1 ? "y" : "ies"}`;
+  document.getElementById("rep-today-out-note").textContent = `${todayStats.todayOutCount} debit entr${todayStats.todayOutCount === 1 ? "y" : "ies"}`;
   document.getElementById("rep-available-note").textContent = `Cash: ${formatMoney(summary.cashBalance)} • Bank: ${formatMoney(summary.totalBankBalance)} • MFS: ${formatMoney(summary.totalMfsBalance)}`;
 
-  // Today's entries breakdown table
+  // Today's credit & debit entries table
   const todayTbody = document.getElementById("rep-today-entries-list");
   const todayTfoot = document.getElementById("rep-today-entries-foot");
   if (todayStats.todayEntries.length === 0) {
-    todayTbody.innerHTML = `<tr class="empty-row"><td colspan="6">No income or expense recorded today yet.</td></tr>`;
+    todayTbody.innerHTML = `<tr class="empty-row"><td colspan="6">No transactions recorded today yet.</td></tr>`;
     todayTfoot.innerHTML = "";
   } else {
     todayTbody.innerHTML = [...todayStats.todayEntries]
@@ -2112,7 +2112,7 @@ function renderReportView(summary) {
     `;
   }
 
-  // Date-wise Daily Closing Statement (Dhuklo, Khoroc, Net, Closing Balance)
+  // Date-wise Daily Closing Statement (Credit, Debit, Net, Closing Balance)
   const dayMap = {};
   let todayClosing = summary.totalOpeningBalance;
   for (const e of summary.ledgerEntries) {
@@ -4471,6 +4471,109 @@ document.getElementById("loan-export-btn").addEventListener("click", () => {
   downloadBlob(csv, `loan-emi-schedule-${todayISO()}.csv`, "text/csv;charset=utf-8;");
 });
 
+function buildTodayTopSheetHtml(summary) {
+  const stats = computeTodayClosingStats(summary);
+  let openingBeforeToday = summary.totalOpeningBalance;
+  for (const e of summary.ledgerEntries) {
+    if (e.isoDate < stats.today) {
+      openingBeforeToday += e.credit - e.debit;
+    }
+  }
+  const closingToday = openingBeforeToday + stats.todayIn - stats.todayOut;
+  const bizName = state.settings.businessName || "My Accounts";
+  const metaParts = [state.settings.ownerName, state.settings.phone, state.settings.address].filter(Boolean);
+
+  const rowsHtml =
+    stats.todayEntries.length === 0
+      ? `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:18px;">No debit or credit entries recorded today (${escapeHtml(formatDisplayDate(stats.today))}).</td></tr>`
+      : stats.todayEntries
+          .map(
+            (e, idx) => `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(e.title)}${e.note ? ` <small style="color:#64748b;">(${escapeHtml(e.note)})</small>` : ""}</td>
+              <td>${escapeHtml(e.category)}</td>
+              <td>${escapeHtml(channelLabel(e.channel, e.accountName))}</td>
+              <td class="num">${e.debit > 0 ? formatMoney(e.debit) : "-"}</td>
+              <td class="num">${e.credit > 0 ? formatMoney(e.credit) : "-"}</td>
+            </tr>
+          `
+          )
+          .join("");
+
+  return `
+    <div class="top-sheet-doc">
+      <div class="top-sheet-head">
+        <div>
+          <h2>${escapeHtml(bizName)}</h2>
+          ${metaParts.length ? `<p style="color:#475569;">${escapeHtml(metaParts.join(" • "))}</p>` : ""}
+        </div>
+        <div class="top-sheet-head-right">
+          <div class="top-sheet-badge">DAILY TOP SHEET</div>
+          <div>Date: <strong>${escapeHtml(formatDisplayDate(stats.today))}</strong></div>
+          <div style="font-size:11px;color:#475569;">Printed: ${escapeHtml(new Date().toLocaleString())}</div>
+        </div>
+      </div>
+
+      <div class="top-sheet-summary">
+        <div class="top-sheet-box"><span>Opening Balance</span><strong>${formatMoney(openingBeforeToday)}</strong></div>
+        <div class="top-sheet-box"><span>Today's Credit (+)</span><strong>${formatMoney(stats.todayIn)}</strong></div>
+        <div class="top-sheet-box"><span>Today's Debit (-)</span><strong>${formatMoney(stats.todayOut)}</strong></div>
+        <div class="top-sheet-box"><span>Today's Net</span><strong>${formatMoney(stats.todayNet)}</strong></div>
+        <div class="top-sheet-box"><span>Closing Balance</span><strong>${formatMoney(closingToday)}</strong></div>
+      </div>
+
+      <div class="top-sheet-channels">
+        <span>Cash in Hand: <strong>${formatMoney(summary.cashBalance)}</strong></span>
+        <span>Bank Accounts: <strong>${formatMoney(summary.totalBankBalance)}</strong></span>
+        <span>Mobile Bank: <strong>${formatMoney(summary.totalMfsBalance)}</strong></span>
+        <span>Total Available: <strong>${formatMoney(summary.totalBalance)}</strong></span>
+      </div>
+
+      <table class="top-sheet-table">
+        <thead>
+          <tr>
+            <th style="width:36px;">#</th>
+            <th>Particulars</th>
+            <th>Category</th>
+            <th>Channel</th>
+            <th class="num">Debit (-)</th>
+            <th class="num">Credit (+)</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr class="total-row">
+            <td colspan="4">Today Total (${stats.todayEntries.length} entries)</td>
+            <td class="num">${formatMoney(stats.todayOut)}</td>
+            <td class="num">${formatMoney(stats.todayIn)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="top-sheet-signatures">
+        <div class="top-sheet-sig-line">Prepared By</div>
+        <div class="top-sheet-sig-line">Checked / Approved By</div>
+      </div>
+    </div>
+  `;
+}
+
+function printTodayTopSheet() {
+  const printArea = document.getElementById("top-sheet-print-area");
+  if (!printArea) return;
+  const summary = buildFinancialSummary();
+  printArea.innerHTML = buildTodayTopSheetHtml(summary);
+  document.body.classList.add("printing-top-sheet");
+
+  const cleanup = () => {
+    document.body.classList.remove("printing-top-sheet");
+  };
+  window.addEventListener("afterprint", cleanup, { once: true });
+  window.print();
+  setTimeout(cleanup, 1500);
+}
+
 // ---------- Filter Listeners & Table Actions ----------
 
 [
@@ -4528,6 +4631,11 @@ document.getElementById("led-reset-btn").addEventListener("click", () => {
 
 // Global delegated click & change handlers for dynamic table rows
 document.getElementById("main-content").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-print-top-sheet]")) {
+    printTodayTopSheet();
+    return;
+  }
+
   const brDepositBtn = e.target.closest("[data-branch-deposit-id]");
   if (brDepositBtn) {
     const brSel = document.getElementById("bank-tx-branch");
