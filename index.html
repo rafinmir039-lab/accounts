@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -141,6 +141,15 @@
             <line x1="12" y1="18" x2="12.01" y2="18"/>
           </svg>
           <span class="nav-label">Mobile Bank</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="asset">
+          <svg class="nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+          <span class="nav-label">Asset</span>
         </button>
 
         <button type="button" class="nav-item" data-view="setting">
@@ -1370,7 +1379,162 @@
           </div>
         </section>
 
-        <!-- 10. SETTING VIEW -->
+        <!-- 10. ASSET VIEW -->
+        <section id="view-asset" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card accent">
+              <h4>Total Asset Value</h4>
+              <h3 id="asset-kpi-total">৳ 0.00</h3>
+              <p id="asset-kpi-scope-note" class="card-meta">All branches combined</p>
+            </div>
+            <div class="card balance">
+              <h4>Total Assets</h4>
+              <h3 id="asset-kpi-items">0</h3>
+              <p id="asset-kpi-qty-note" class="card-meta">0 total units</p>
+            </div>
+            <div class="card income">
+              <h4>Branches with Assets</h4>
+              <h3 id="asset-kpi-branches">0</h3>
+            </div>
+            <div class="card">
+              <h4>Highest Value Branch</h4>
+              <h3 id="asset-kpi-top-branch">-</h3>
+              <p id="asset-kpi-top-val" class="card-meta">৳ 0.00</p>
+            </div>
+          </div>
+
+          <div class="two-col-grid no-print">
+            <form id="asset-form" class="form-card">
+              <div class="card-head">
+                <h3>Add Branch Asset</h3>
+                <span class="hint">Write asset name &amp; manual amount for any branch</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="asset-branch">Select Branch</label>
+                  <select id="asset-branch">
+                    <option value="__general__">Head Office / General</option>
+                  </select>
+                </div>
+                <div class="field field-wide">
+                  <label for="asset-name">Asset Name</label>
+                  <input type="text" id="asset-name" placeholder="e.g. AC 2 Ton, Glass Counter, Laptop" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="asset-category">Category (Optional)</label>
+                  <input type="text" id="asset-category" list="asset-categories" placeholder="e.g. Furniture, Electronics">
+                </div>
+                <div class="field">
+                  <label for="asset-qty">Quantity</label>
+                  <input type="number" id="asset-qty" step="1" min="1" value="1" required>
+                </div>
+                <div class="field">
+                  <label for="asset-amount">Asset Amount (Value)</label>
+                  <input type="number" id="asset-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="asset-date">Date</label>
+                  <input type="date" id="asset-date" required>
+                </div>
+                <div class="field field-wide">
+                  <label for="asset-note">Note / Details (Optional)</label>
+                  <input type="text" id="asset-note" placeholder="Brand, serial, condition, etc.">
+                </div>
+                <div class="field field-action">
+                  <button type="submit" class="btn primary">Save Asset</button>
+                </div>
+              </div>
+            </form>
+
+            <form id="asset-branch-form" class="form-card">
+              <div class="card-head">
+                <h3>Branches &amp; Quick Actions</h3>
+                <span class="hint">Synced with Bank branches</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="asset-branch-name">New Branch Name</label>
+                  <input type="text" id="asset-branch-name" placeholder="e.g. Mirpur Branch, Dhanmondi" required>
+                </div>
+                <div class="field field-wide">
+                  <label for="asset-branch-location">Location / Phone (Optional)</label>
+                  <input type="text" id="asset-branch-location" placeholder="Address or manager phone">
+                </div>
+                <div class="field field-action">
+                  <button type="submit" class="btn primary">Add Branch</button>
+                </div>
+              </div>
+              <div class="asset-quick-bar">
+                <span class="hint">Switch report between a single branch or all branches together:</span>
+                <button type="button" id="asset-show-all-btn" class="btn secondary btn-sm">View All Branches Combined</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="toolbar mb-12 no-print">
+            <h3>Branch-wise Asset Overview</h3>
+            <span class="hint">Click a branch to see its individual asset report</span>
+          </div>
+          <div id="asset-branches-grid" class="account-cards-grid"></div>
+
+          <div id="asset-report-card" class="table-container">
+            <div class="toolbar">
+              <div>
+                <h3 id="asset-report-heading">Asset Valuation Report</h3>
+                <p id="asset-report-sub" class="hint">Branch-wise and combined item summary</p>
+              </div>
+              <div class="toolbar-controls no-print">
+                <select id="asset-filter-branch">
+                  <option value="all">All Branches (Combined)</option>
+                  <option value="__general__">Head Office / General</option>
+                </select>
+                <select id="asset-filter-category">
+                  <option value="all">All Categories</option>
+                </select>
+                <input type="search" id="asset-search" placeholder="Search asset or branch...">
+                <button type="button" id="asset-reset-btn" class="btn secondary btn-sm">Reset</button>
+                <button type="button" id="asset-export-btn" class="btn secondary btn-sm">Export CSV</button>
+                <button type="button" id="asset-print-btn" class="btn primary btn-sm">Print Report</button>
+              </div>
+            </div>
+
+            <div id="asset-report-banner" class="supplier-summary-strip"></div>
+
+            <div class="two-col-grid mb-12">
+              <div class="card report-card">
+                <h3>Branch-wise Asset Total</h3>
+                <div id="asset-rep-branches" class="bar-list"></div>
+              </div>
+              <div class="card report-card">
+                <h3>Asset-wise Breakdown (Ki Ki Asset &amp; Amount)</h3>
+                <div id="asset-rep-items" class="bar-list"></div>
+              </div>
+            </div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Branch</th>
+                  <th>Asset Name</th>
+                  <th>Category</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Amount</th>
+                  <th>Note</th>
+                  <th class="no-print">Action</th>
+                </tr>
+              </thead>
+              <tbody id="asset-list"></tbody>
+              <tfoot id="asset-table-foot"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- 11. SETTING VIEW -->
         <section id="view-setting" class="view-panel">
           <div class="two-col-grid">
             <form id="settings-form" class="form-card">
@@ -1487,8 +1651,20 @@
     <option value="Other">
   </datalist>
 
+  <datalist id="asset-categories">
+    <option value="Furniture">
+    <option value="Electronics / AC">
+    <option value="IT &amp; Computer">
+    <option value="Display / Rack">
+    <option value="Decoration">
+    <option value="Machinery">
+    <option value="Vehicle">
+    <option value="Security Deposit">
+    <option value="Other">
+  </datalist>
+
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
