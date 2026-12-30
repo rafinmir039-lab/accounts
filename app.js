@@ -568,7 +568,55 @@ function wireSidebarAndNavigation() {
 
 const loginBtn = document.getElementById("login-btn");
 const signupBtn = document.getElementById("signup-btn");
+const authModeToggleBtn = document.getElementById("auth-mode-toggle");
+const togglePwBtn = document.getElementById("toggle-pw-btn");
+const authForgotBtn = document.getElementById("auth-forgot-btn");
+let authMode = "login";
 let authBusy = false;
+
+function setAuthMode(nextMode) {
+  authMode = nextMode === "signup" ? "signup" : "login";
+  const isSignup = authMode === "signup";
+  authError.textContent = "";
+
+  document.getElementById("auth-heading").textContent = isSignup ? "Create Account" : "Log In";
+  document.getElementById("auth-username-row").classList.toggle("hidden", !isSignup);
+  document.getElementById("auth-terms-row").classList.toggle("hidden", !isSignup);
+  document.getElementById("auth-forgot-row").classList.toggle("hidden", isSignup);
+  loginBtn.classList.toggle("hidden", isSignup);
+  signupBtn.classList.toggle("hidden", !isSignup);
+
+  passwordInput.setAttribute("autocomplete", isSignup ? "new-password" : "current-password");
+  document.getElementById("auth-side-title").textContent = isSignup ? "Welcome Back!" : "Get Started";
+  document.getElementById("auth-side-sub").textContent = isSignup ? "Already have an account?" : "Don't have an account?";
+  authModeToggleBtn.textContent = isSignup ? "Log in" : "Sign Up";
+}
+
+authModeToggleBtn.addEventListener("click", () => {
+  setAuthMode(authMode === "login" ? "signup" : "login");
+});
+
+togglePwBtn.addEventListener("click", () => {
+  const isHidden = passwordInput.type === "password";
+  passwordInput.type = isHidden ? "text" : "password";
+  togglePwBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+});
+
+authForgotBtn.addEventListener("click", async () => {
+  const email = emailInput.value.trim();
+  authError.textContent = "";
+  if (!email) {
+    authError.textContent = "Enter your e-mail address above, then click Forgot password.";
+    emailInput.focus();
+    return;
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    showToast(`Password reset email sent to ${email}`, "success");
+  } catch (error) {
+    authError.textContent = error.message;
+  }
+});
 
 async function handleLogin() {
   if (authBusy) return;
@@ -592,15 +640,22 @@ async function handleLogin() {
   } finally {
     authBusy = false;
     loginBtn.disabled = false;
-    loginBtn.textContent = "Login";
+    loginBtn.textContent = "Log In";
   }
 }
 
 async function handleSignup() {
   if (authBusy) return;
+  const username = (document.getElementById("auth-username")?.value || "").trim();
   const email = emailInput.value.trim();
   const password = passwordInput.value;
+  const termsAccepted = document.getElementById("auth-terms")?.checked ?? true;
   authError.textContent = "";
+
+  if (!termsAccepted) {
+    authError.textContent = "Please accept the terms of the agreement.";
+    return;
+  }
 
   if (!email || password.length < 6) {
     authError.textContent = "Enter a valid email and password (at least 6 characters).";
@@ -611,7 +666,22 @@ async function handleSignup() {
   signupBtn.disabled = true;
   signupBtn.textContent = "Creating...";
   try {
-    await createUserWithEmailAndPassword(auth, email, password);
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    if (username && cred?.user?.uid) {
+      try {
+        await addDoc(collection(db, "transactions"), {
+          uid: cred.user.uid,
+          recordType: "setting",
+          businessName: "My Accounts",
+          ownerName: username,
+          currency: "৳",
+          compactSidebar: false,
+          createdAt: serverTimestamp()
+        });
+      } catch {
+        // Non-fatal if user settings doc saves later
+      }
+    }
   } catch (error) {
     console.error("Signup error:", error);
     authError.textContent = error.message;
@@ -624,14 +694,16 @@ async function handleSignup() {
 
 authForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  handleLogin();
+  if (authMode === "signup") handleSignup();
+  else handleLogin();
 });
 
 [emailInput, passwordInput].forEach((inputEl) => {
   inputEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      handleLogin();
+      if (authMode === "signup") handleSignup();
+      else handleLogin();
     }
   });
 });
@@ -1101,6 +1173,49 @@ function renderGlobalChrome(summary) {
   saleBadge.classList.toggle("hidden", dueSales === 0);
 }
 
+function computeTodayClosingStats(summary) {
+  const today = todayISO();
+  let todayIn = 0;
+  let todayOut = 0;
+  let todayInCount = 0;
+  let todayOutCount = 0;
+  const todayEntries = [];
+
+  for (const entry of summary.ledgerEntries) {
+    if (entry.isoDate === today) {
+      todayEntries.push(entry);
+      if (entry.credit > 0) {
+        todayIn += entry.credit;
+        todayInCount += 1;
+      }
+      if (entry.debit > 0) {
+        todayOut += entry.debit;
+        todayOutCount += 1;
+      }
+    }
+  }
+
+  return {
+    today,
+    todayIn,
+    todayOut,
+    todayNet: todayIn - todayOut,
+    todayInCount,
+    todayOutCount,
+    todayEntries,
+    available: summary.totalBalance
+  };
+}
+
+function renderDailySummaryTarget(summary, ids) {
+  const stats = computeTodayClosingStats(summary);
+  document.getElementById(ids.inId).textContent = formatMoney(stats.todayIn);
+  document.getElementById(ids.outId).textContent = formatMoney(stats.todayOut);
+  document.getElementById(ids.netId).textContent = formatMoney(stats.todayNet);
+  document.getElementById(ids.availId).textContent = formatMoney(stats.available);
+  return stats;
+}
+
 function renderDashboard(summary) {
   const monthPrefix = todayISO().slice(0, 7);
   const today = todayISO();
@@ -1134,6 +1249,13 @@ function renderDashboard(summary) {
   document.getElementById("dash-cash-balance").textContent = formatMoney(summary.cashBalance);
   document.getElementById("dash-bank-balance").textContent = formatMoney(summary.totalBankBalance);
   document.getElementById("dash-mobile-balance").textContent = formatMoney(summary.totalMfsBalance);
+
+  renderDailySummaryTarget(summary, {
+    inId: "dash-rep-today-in",
+    outId: "dash-rep-today-out",
+    netId: "dash-rep-today-net",
+    availId: "dash-rep-available"
+  });
 
   const tbody = document.getElementById("transaction-list");
   const recent = summary.ledgerEntries.slice(-10).reverse();
@@ -1238,7 +1360,13 @@ function renderFilteredTxModule({ type, listId, searchId, channelFilterId, total
     .join("");
 }
 
-function renderExpenseView() {
+function renderExpenseView(summary) {
+  renderDailySummaryTarget(summary, {
+    inId: "exp-foot-today-in",
+    outId: "exp-foot-today-out",
+    netId: "exp-foot-today-net",
+    availId: "exp-foot-available"
+  });
   renderFilteredTxModule({
     type: "expense",
     listId: "expense-list",
@@ -1252,7 +1380,13 @@ function renderExpenseView() {
   });
 }
 
-function renderIncomeView() {
+function renderIncomeView(summary) {
+  renderDailySummaryTarget(summary, {
+    inId: "inc-foot-today-in",
+    outId: "inc-foot-today-out",
+    netId: "inc-foot-today-net",
+    availId: "inc-foot-available"
+  });
   renderFilteredTxModule({
     type: "income",
     listId: "income-list",
@@ -1706,6 +1840,95 @@ function renderReportView(summary) {
     <div><span>Current Liquid Balance</span><strong>${formatMoney(summary.totalBalance)}</strong></div>
     <div><span>Branch Fixed Assets Value</span><strong>${formatMoney(totalAssetsVal)}</strong></div>
   `;
+
+  // Today's Cash & Closing Report (Ajker Hisab)
+  const todayStats = renderDailySummaryTarget(summary, {
+    inId: "rep-today-in",
+    outId: "rep-today-out",
+    netId: "rep-today-net",
+    availId: "rep-available-balance"
+  });
+  document.getElementById("rep-today-date-label").textContent = `Today: ${formatDisplayDate(todayStats.today)}`;
+  document.getElementById("rep-today-in-note").textContent = `${todayStats.todayInCount} income entr${todayStats.todayInCount === 1 ? "y" : "ies"}`;
+  document.getElementById("rep-today-out-note").textContent = `${todayStats.todayOutCount} expense entr${todayStats.todayOutCount === 1 ? "y" : "ies"}`;
+  document.getElementById("rep-available-note").textContent = `Cash: ${formatMoney(summary.cashBalance)} • Bank: ${formatMoney(summary.totalBankBalance)} • MFS: ${formatMoney(summary.totalMfsBalance)}`;
+
+  // Today's entries breakdown table
+  const todayTbody = document.getElementById("rep-today-entries-list");
+  const todayTfoot = document.getElementById("rep-today-entries-foot");
+  if (todayStats.todayEntries.length === 0) {
+    todayTbody.innerHTML = `<tr class="empty-row"><td colspan="6">No income or expense recorded today yet.</td></tr>`;
+    todayTfoot.innerHTML = "";
+  } else {
+    todayTbody.innerHTML = [...todayStats.todayEntries]
+      .reverse()
+      .map(
+        (e) => `
+        <tr>
+          <td>${escapeHtml(formatDisplayDate(e.isoDate))}</td>
+          <td>${escapeHtml(e.title)}${e.note ? `<span class="sub-cell">${escapeHtml(e.note)}</span>` : ""}</td>
+          <td>${escapeHtml(e.category)}</td>
+          <td>${channelBadgeHtml(e.channel, e.accountName)}</td>
+          <td class="num">${e.debit > 0 ? formatMoney(e.debit) : "-"}</td>
+          <td class="num">${e.credit > 0 ? formatMoney(e.credit) : "-"}</td>
+        </tr>
+      `
+      )
+      .join("");
+    todayTfoot.innerHTML = `
+      <tr class="total-row">
+        <td colspan="4">Today Total (${todayStats.todayEntries.length} entries) — Available Balance: ${formatMoney(summary.totalBalance)}</td>
+        <td class="num">${formatMoney(todayStats.todayOut)}</td>
+        <td class="num">${formatMoney(todayStats.todayIn)}</td>
+      </tr>
+    `;
+  }
+
+  // Date-wise Daily Closing Statement (Dhuklo, Khoroc, Net, Closing Balance)
+  const dayMap = {};
+  let todayClosing = summary.totalOpeningBalance;
+  for (const e of summary.ledgerEntries) {
+    if (e.isoDate <= todayStats.today) todayClosing = e.runningBalance;
+    if (!dayMap[e.isoDate]) {
+      dayMap[e.isoDate] = { isoDate: e.isoDate, dayIn: 0, dayOut: 0, closingBalance: e.runningBalance };
+    }
+    dayMap[e.isoDate].dayIn += e.credit;
+    dayMap[e.isoDate].dayOut += e.debit;
+    dayMap[e.isoDate].closingBalance = e.runningBalance;
+  }
+  if (!dayMap[todayStats.today]) {
+    dayMap[todayStats.today] = { isoDate: todayStats.today, dayIn: 0, dayOut: 0, closingBalance: todayClosing };
+  }
+
+  const dailyRows = Object.values(dayMap)
+    .filter((d) => !from || d.isoDate >= from)
+    .filter((d) => !to || d.isoDate <= to)
+    .sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+
+  const dailyTbody = document.getElementById("rep-daily-closing-list");
+  if (dailyRows.length === 0) {
+    dailyTbody.innerHTML = `<tr class="empty-row"><td colspan="5">No daily records in selected date range.</td></tr>`;
+  } else {
+    dailyTbody.innerHTML = dailyRows
+      .slice(0, 45)
+      .map((d) => {
+        const netDay = d.dayIn - d.dayOut;
+        const isToday = d.isoDate === todayStats.today;
+        return `
+          <tr>
+            <td>
+              <strong>${escapeHtml(formatDisplayDate(d.isoDate))}</strong>
+              ${isToday ? ` <span class="badge income">Today</span>` : ""}
+            </td>
+            <td class="num">${formatMoney(d.dayIn)}</td>
+            <td class="num">${formatMoney(d.dayOut)}</td>
+            <td class="num">${formatMoney(netDay)}</td>
+            <td class="num"><strong>${formatMoney(d.closingBalance)}</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
 }
 
 function renderAccountModule({
