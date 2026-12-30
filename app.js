@@ -47,6 +47,7 @@ const VIEW_META = {
   report: { title: "Report", subtitle: "Profit & loss, category breakdown & export" },
   bank: { title: "Bank", subtitle: "Bank accounts, deposits, withdrawals & transfers" },
   "mobile-bank": { title: "Mobile Bank", subtitle: "bKash, Nagad, Rocket & MFS wallets" },
+  asset: { title: "Asset", subtitle: "Branch-wise assets & combined valuation report" },
   setting: { title: "Setting", subtitle: "Business profile, security & backups" }
 };
 
@@ -63,6 +64,7 @@ const state = {
   suppliers: [],
   supplierTxs: [],
   branches: [],
+  assets: [],
   accounts: [],
   settingDoc: null,
   settings: {
@@ -206,7 +208,7 @@ function confirmAction({ title, message, okText = "Confirm", okVariant = "danger
 
 function setDefaultDates() {
   const today = todayISO();
-  ["tx-date", "exp-date", "inc-date", "cour-date", "sale-date", "bank-tx-date", "mfs-tx-date", "sup-tx-date"].forEach((id) => {
+  ["tx-date", "exp-date", "inc-date", "cour-date", "sale-date", "bank-tx-date", "mfs-tx-date", "sup-tx-date", "asset-date"].forEach((id) => {
     const el = document.getElementById(id);
     if (el && !el.value) el.value = today;
   });
@@ -359,6 +361,43 @@ function refreshAllAccountPickers() {
       prevBrFilter === "all" || prevBrFilter === "__none__" || sortedBranches.some((b) => b.id === prevBrFilter)
         ? prevBrFilter
         : "all";
+  }
+
+  // Refresh Branch & Category dropdowns in Asset view
+  const assetBranchSel = document.getElementById("asset-branch");
+  const assetFilterBrSel = document.getElementById("asset-filter-branch");
+  const assetFilterCatSel = document.getElementById("asset-filter-category");
+  if (assetBranchSel) {
+    const prevAssetBr = assetBranchSel.value || "__general__";
+    assetBranchSel.innerHTML = [
+      `<option value="__general__">Head Office / General</option>`,
+      ...sortedBranches.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`)
+    ].join("");
+    assetBranchSel.value =
+      prevAssetBr === "__general__" || sortedBranches.some((b) => b.id === prevAssetBr) ? prevAssetBr : "__general__";
+  }
+  if (assetFilterBrSel) {
+    const prevAssetFilter = assetFilterBrSel.value || "all";
+    assetFilterBrSel.innerHTML = [
+      `<option value="all">All Branches (Combined)</option>`,
+      `<option value="__general__">Head Office / General</option>`,
+      ...sortedBranches.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`)
+    ].join("");
+    assetFilterBrSel.value =
+      prevAssetFilter === "all" || prevAssetFilter === "__general__" || sortedBranches.some((b) => b.id === prevAssetFilter)
+        ? prevAssetFilter
+        : "all";
+  }
+  if (assetFilterCatSel) {
+    const prevCat = assetFilterCatSel.value || "all";
+    const cats = [...new Set(state.assets.map((a) => (a.category || "Uncategorized").trim()))].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    assetFilterCatSel.innerHTML = [
+      `<option value="all">All Categories</option>`,
+      ...cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+    ].join("");
+    assetFilterCatSel.value = prevCat === "all" || cats.includes(prevCat) ? prevCat : "all";
   }
 
   const mfsSel = document.getElementById("mfs-tx-account");
@@ -621,6 +660,7 @@ onAuthStateChanged(auth, (user) => {
     state.suppliers = [];
     state.supplierTxs = [];
     state.branches = [];
+    state.assets = [];
     state.accounts = [];
     state.settingDoc = null;
     state.settings = {
@@ -693,6 +733,7 @@ function processRecords(docs) {
   state.suppliers = [];
   state.supplierTxs = [];
   state.branches = [];
+  state.assets = [];
   state.accounts = [];
   state.settingDoc = null;
 
@@ -710,6 +751,8 @@ function processRecords(docs) {
       state.supplierTxs.push(item);
     } else if (kind === "branch") {
       state.branches.push(item);
+    } else if (kind === "asset") {
+      state.assets.push(item);
     } else if (kind === "setting") {
       if (!state.settingDoc) state.settingDoc = item;
     } else {
@@ -969,6 +1012,7 @@ function renderAll() {
   renderReportView(summary);
   renderBankView(summary);
   renderMobileBankView(summary);
+  renderAssetView();
   renderSettingView();
 }
 
@@ -1454,11 +1498,14 @@ function renderReportView(summary) {
     <div><span>Bank / MFS Charges &amp; Net</span><strong>${formatMoney(moduleNet.bank + moduleNet.mobile_bank)}</strong></div>
   `;
 
+  const totalAssetsVal = state.assets.reduce((s, a) => s + Number(a.amount || 0), 0);
+
   document.getElementById("rep-channel-summary").innerHTML = `
     <div><span>Cash Net Flow</span><strong>${formatMoney(channelFlow.cash)}</strong></div>
     <div><span>Bank Net Flow</span><strong>${formatMoney(channelFlow.bank)}</strong></div>
     <div><span>Mobile Bank Net Flow</span><strong>${formatMoney(channelFlow.mobile_bank)}</strong></div>
-    <div><span>Current Total Balance</span><strong>${formatMoney(summary.totalBalance)}</strong></div>
+    <div><span>Current Liquid Balance</span><strong>${formatMoney(summary.totalBalance)}</strong></div>
+    <div><span>Branch Fixed Assets Value</span><strong>${formatMoney(totalAssetsVal)}</strong></div>
   `;
 }
 
@@ -1767,6 +1814,249 @@ function renderSettingView() {
   document.getElementById("set-address").value = state.settings.address || "";
   document.getElementById("set-currency").value = state.settings.currency || "৳";
   document.getElementById("set-compact-sidebar").checked = Boolean(state.settings.compactSidebar);
+}
+
+// ---------- Asset Management & Branch Report ----------
+
+function getAssetBranchMeta(asset) {
+  const bid = asset.branchId || "__general__";
+  const matched = bid !== "__general__" ? state.branches.find((b) => b.id === bid) : null;
+  const branchName = matched ? matched.name : asset.branchName || "Head Office / General";
+  return { branchId: matched ? matched.id : bid === "__general__" ? "__general__" : bid, branchName };
+}
+
+function getFilteredAssets() {
+  const branchFilter = document.getElementById("asset-filter-branch")?.value || "all";
+  const catFilter = document.getElementById("asset-filter-category")?.value || "all";
+  const search = (document.getElementById("asset-search")?.value || "").trim().toLowerCase();
+
+  return state.assets.filter((a) => {
+    const meta = getAssetBranchMeta(a);
+    const cat = (a.category || "Uncategorized").trim();
+    if (branchFilter !== "all" && meta.branchId !== branchFilter) return false;
+    if (catFilter !== "all" && cat !== catFilter) return false;
+    if (search) {
+      const hay = `${a.name} ${cat} ${meta.branchName} ${a.note || ""}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+}
+
+function renderAssetView() {
+  const branchFilter = document.getElementById("asset-filter-branch")?.value || "all";
+  const branchStatsMap = {};
+
+  for (const b of state.branches) {
+    branchStatsMap[b.id] = { id: b.id, name: b.name, total: 0, count: 0, units: 0, items: {} };
+  }
+
+  let grandTotal = 0;
+  let grandUnits = 0;
+  for (const a of state.assets) {
+    const amt = Number(a.amount || 0);
+    const qty = Number(a.qty || 1);
+    const meta = getAssetBranchMeta(a);
+    grandTotal += amt;
+    grandUnits += qty;
+
+    if (!branchStatsMap[meta.branchId]) {
+      branchStatsMap[meta.branchId] = { id: meta.branchId, name: meta.branchName, total: 0, count: 0, units: 0, items: {} };
+    }
+    const bs = branchStatsMap[meta.branchId];
+    bs.total += amt;
+    bs.count += 1;
+    bs.units += qty;
+    const itemKey = (a.name || "Asset").trim();
+    bs.items[itemKey] = (bs.items[itemKey] || 0) + qty;
+  }
+
+  const branchCardsList = Object.values(branchStatsMap).filter((b) => b.id !== "__general__" || b.count > 0);
+  const branchesWithAssets = branchCardsList.filter((b) => b.count > 0);
+  const topBranch = [...branchesWithAssets].sort((a, b) => b.total - a.total)[0] || null;
+
+  const filtered = getFilteredAssets();
+  const filteredTotal = filtered.reduce((s, a) => s + Number(a.amount || 0), 0);
+  const filteredUnits = filtered.reduce((s, a) => s + Number(a.qty || 1), 0);
+
+  const selectedScopeLabel =
+    branchFilter === "all"
+      ? "All Branches Combined"
+      : branchStatsMap[branchFilter]?.name || (branchFilter === "__general__" ? "Head Office / General" : "Selected Branch");
+
+  document.getElementById("asset-kpi-total").textContent = formatMoney(branchFilter === "all" ? grandTotal : filteredTotal);
+  document.getElementById("asset-kpi-scope-note").textContent =
+    branchFilter === "all" ? "All branches combined" : `${selectedScopeLabel} (All: ${formatMoney(grandTotal)})`;
+  document.getElementById("asset-kpi-items").textContent = String(filtered.length);
+  document.getElementById("asset-kpi-qty-note").textContent = `${filteredUnits} total unit${filteredUnits === 1 ? "" : "s"}`;
+  document.getElementById("asset-kpi-branches").textContent = String(branchesWithAssets.length);
+  document.getElementById("asset-kpi-top-branch").textContent = topBranch ? topBranch.name : "-";
+  document.getElementById("asset-kpi-top-val").textContent = topBranch ? formatMoney(topBranch.total) : formatMoney(0);
+
+  // Branch-wise summary cards
+  const grid = document.getElementById("asset-branches-grid");
+  const allCardHtml = `
+    <div class="account-card asset-branch-card ${branchFilter === "all" ? "selected" : ""}">
+      <div class="account-card-top">
+        <div>
+          <div class="account-card-title">All Branches (Combined)</div>
+          <div class="account-card-sub">${state.assets.length} assets • ${grandUnits} units</div>
+        </div>
+        <span class="badge transfer">TOTAL</span>
+      </div>
+      <div class="account-card-balance">${formatMoney(grandTotal)}</div>
+      <div class="branch-stats-line">
+        <span>Active Branches</span>
+        <strong>${branchesWithAssets.length}</strong>
+      </div>
+      <div class="btn-group">
+        <button type="button" class="btn primary btn-sm" data-asset-branch-filter="all">Combined Report</button>
+      </div>
+    </div>
+  `;
+
+  const perBranchCardsHtml = branchCardsList
+    .map((bs) => {
+      const isSel = branchFilter === bs.id;
+      const previewItems = Object.entries(bs.items)
+        .slice(0, 3)
+        .map(([k, q]) => `${escapeHtml(k)} (${q})`)
+        .join(", ");
+      return `
+        <div class="account-card asset-branch-card ${isSel ? "selected" : ""}">
+          <div class="account-card-top">
+            <div>
+              <div class="account-card-title">${escapeHtml(bs.name)}</div>
+              <div class="account-card-sub">${bs.count} entr${bs.count === 1 ? "y" : "ies"} • ${bs.units} units</div>
+            </div>
+          </div>
+          <div class="account-card-balance">${formatMoney(bs.total)}</div>
+          <div class="account-card-sub">${previewItems || "No assets recorded yet"}</div>
+          <div class="btn-group">
+            <button type="button" class="btn soft-income btn-sm" data-asset-add-branch="${escapeHtml(bs.id)}">+ Add Asset</button>
+            <button type="button" class="btn secondary btn-sm" data-asset-branch-filter="${escapeHtml(bs.id)}">${isSel ? "Show All" : "Branch Report"}</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  grid.innerHTML = allCardHtml + perBranchCardsHtml;
+
+  // Report heading & scope banner
+  document.getElementById("asset-report-heading").textContent =
+    branchFilter === "all" ? "Combined Asset Report (All Branches)" : `Branch Asset Report — ${selectedScopeLabel}`;
+
+  const banner = document.getElementById("asset-report-banner");
+  banner.innerHTML = `
+    <span>Scope: <strong>${escapeHtml(selectedScopeLabel)}</strong></span>
+    <span>Entries: <strong>${filtered.length}</strong></span>
+    <span>Total Units: <strong>${filteredUnits}</strong></span>
+    <span>Total Asset Value: <strong>${formatMoney(filteredTotal)}</strong></span>
+  `;
+
+  // Branch-wise breakdown bars (from filtered set)
+  const branchAgg = {};
+  const itemAgg = {};
+  for (const a of filtered) {
+    const amt = Number(a.amount || 0);
+    const qty = Number(a.qty || 1);
+    const meta = getAssetBranchMeta(a);
+    if (!branchAgg[meta.branchName]) branchAgg[meta.branchName] = { amount: 0, count: 0, units: 0 };
+    branchAgg[meta.branchName].amount += amt;
+    branchAgg[meta.branchName].count += 1;
+    branchAgg[meta.branchName].units += qty;
+
+    const itemName = (a.name || "Asset").trim();
+    if (!itemAgg[itemName]) itemAgg[itemName] = { amount: 0, units: 0, branches: new Set() };
+    itemAgg[itemName].amount += amt;
+    itemAgg[itemName].units += qty;
+    itemAgg[itemName].branches.add(meta.branchName);
+  }
+
+  const branchRepEl = document.getElementById("asset-rep-branches");
+  const branchEntries = Object.entries(branchAgg).sort((a, b) => b[1].amount - a[1].amount);
+  if (branchEntries.length === 0) {
+    branchRepEl.innerHTML = `<p class="hint">No branch assets in selected filter.</p>`;
+  } else {
+    branchRepEl.innerHTML = branchEntries
+      .map(([bName, info]) => {
+        const pct = filteredTotal > 0 ? Math.min(100, (info.amount / filteredTotal) * 100) : 0;
+        return `
+          <div>
+            <div class="bar-item-head">
+              <span>${escapeHtml(bName)} (${info.count} items, ${info.units} pcs)</span>
+              <strong>${formatMoney(info.amount)} (${pct.toFixed(1)}%)</strong>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill accent" style="width: ${pct.toFixed(1)}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  const itemRepEl = document.getElementById("asset-rep-items");
+  const itemEntries = Object.entries(itemAgg).sort((a, b) => b[1].amount - a[1].amount);
+  if (itemEntries.length === 0) {
+    itemRepEl.innerHTML = `<p class="hint">No asset items in selected filter.</p>`;
+  } else {
+    itemRepEl.innerHTML = itemEntries
+      .map(([itemName, info]) => {
+        const pct = filteredTotal > 0 ? Math.min(100, (info.amount / filteredTotal) * 100) : 0;
+        const brNote = info.branches.size > 1 ? `${info.branches.size} branches` : [...info.branches][0];
+        return `
+          <div>
+            <div class="bar-item-head">
+              <span>${escapeHtml(itemName)} (${info.units} pcs • ${escapeHtml(brNote)})</span>
+              <strong>${formatMoney(info.amount)} (${pct.toFixed(1)}%)</strong>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill income" style="width: ${pct.toFixed(1)}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // Detailed asset table
+  const tbody = document.getElementById("asset-list");
+  const tfoot = document.getElementById("asset-table-foot");
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No assets recorded yet. Add branch assets above!</td></tr>`;
+    tfoot.innerHTML = "";
+    return;
+  }
+
+  tbody.innerHTML = filtered
+    .map((a) => {
+      const meta = getAssetBranchMeta(a);
+      const cat = (a.category || "-").trim();
+      return `
+        <tr>
+          <td>${escapeHtml(formatDisplayDate(a.isoDate))}</td>
+          <td><span class="badge cash">${escapeHtml(meta.branchName)}</span></td>
+          <td><strong>${escapeHtml(a.name)}</strong></td>
+          <td>${escapeHtml(cat)}</td>
+          <td class="num">${escapeHtml(String(a.qty || 1))}</td>
+          <td class="num"><strong>${formatMoney(a.amount)}</strong></td>
+          <td>${escapeHtml(a.note || "-")}</td>
+          <td class="no-print"><button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(a.id)}" data-delete-label="asset">Delete</button></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  tfoot.innerHTML = `
+    <tr class="total-row">
+      <td colspan="4">Total (${escapeHtml(selectedScopeLabel)})</td>
+      <td class="num">${filteredUnits}</td>
+      <td class="num">${formatMoney(filteredTotal)}</td>
+      <td colspan="2"></td>
+    </tr>
+  `;
 }
 
 // ---------- Supplier Ledger Engine & Renderer ----------
@@ -2731,6 +3021,116 @@ document.getElementById("sup-reset-btn").addEventListener("click", () => {
   renderAll();
 });
 
+// 9. Branch Asset & Quick Branch Forms
+document.getElementById("asset-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const branchId = document.getElementById("asset-branch").value || "__general__";
+  const matched = branchId !== "__general__" ? state.branches.find((b) => b.id === branchId) : null;
+  const branchName = matched ? matched.name : "Head Office / General";
+
+  const name = document.getElementById("asset-name").value.trim();
+  const category = document.getElementById("asset-category").value.trim() || "General Asset";
+  const qty = parseFloat(document.getElementById("asset-qty").value) || 1;
+  const amount = parseFloat(document.getElementById("asset-amount").value);
+  const isoDate = document.getElementById("asset-date").value || todayISO();
+  const note = document.getElementById("asset-note").value.trim();
+
+  if (!name || !(amount > 0)) {
+    showToast("Enter asset name and valid amount", "error");
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "asset",
+      branchId: matched ? matched.id : "__general__",
+      branchName,
+      name,
+      category,
+      qty,
+      amount,
+      note,
+      isoDate,
+      date: formatDisplayDate(isoDate),
+      createdAt: serverTimestamp()
+    });
+    document.getElementById("asset-name").value = "";
+    document.getElementById("asset-category").value = "";
+    document.getElementById("asset-qty").value = "1";
+    document.getElementById("asset-amount").value = "";
+    document.getElementById("asset-note").value = "";
+    document.getElementById("asset-date").value = todayISO();
+    showToast("Branch asset saved", "success");
+  } catch (err) {
+    showToast("Error saving asset: " + err.message, "error");
+  }
+});
+
+document.getElementById("asset-branch-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const name = document.getElementById("asset-branch-name").value.trim();
+  const location = document.getElementById("asset-branch-location").value.trim();
+  if (!name) return;
+
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "branch",
+      name,
+      location,
+      createdAt: serverTimestamp()
+    });
+    e.target.reset();
+    showToast("Branch added", "success");
+  } catch (err) {
+    showToast("Error adding branch: " + err.message, "error");
+  }
+});
+
+document.getElementById("asset-show-all-btn").addEventListener("click", () => {
+  document.getElementById("asset-filter-branch").value = "all";
+  renderAssetView();
+  document.getElementById("asset-report-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+document.getElementById("asset-reset-btn").addEventListener("click", () => {
+  document.getElementById("asset-filter-branch").value = "all";
+  document.getElementById("asset-filter-category").value = "all";
+  document.getElementById("asset-search").value = "";
+  renderAssetView();
+});
+
+document.getElementById("asset-print-btn").addEventListener("click", () => {
+  window.print();
+});
+
+document.getElementById("asset-export-btn").addEventListener("click", () => {
+  const rowsData = getFilteredAssets();
+  const headers = ["Date", "Branch", "Asset Name", "Category", "Qty", "Amount", "Note"];
+  const rows = rowsData.map((a) => {
+    const meta = getAssetBranchMeta(a);
+    return [
+      a.isoDate,
+      meta.branchName,
+      a.name || "",
+      a.category || "",
+      String(a.qty || 1),
+      Number(a.amount || 0).toFixed(2),
+      a.note || ""
+    ];
+  });
+  const totalAmt = rowsData.reduce((s, a) => s + Number(a.amount || 0), 0);
+  const totalQty = rowsData.reduce((s, a) => s + Number(a.qty || 1), 0);
+  rows.push(["", "TOTAL", "", "", String(totalQty), totalAmt.toFixed(2), ""]);
+
+  const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n");
+  downloadBlob(csv, `asset-report-${todayISO()}.csv`, "text/csv;charset=utf-8;");
+});
+
 // ---------- Filter Listeners & Table Actions ----------
 
 [
@@ -2752,6 +3152,9 @@ document.getElementById("sup-reset-btn").addEventListener("click", () => {
   "bank-tx-search",
   "bank-filter-branch",
   "bank-filter-account",
+  "asset-filter-branch",
+  "asset-filter-category",
+  "asset-search",
   "cour-search",
   "cour-filter-status",
   "sale-search",
@@ -2798,6 +3201,29 @@ document.getElementById("main-content").addEventListener("click", async (e) => {
       brFilter.value = brFilter.value === targetId ? "all" : targetId;
       renderAll();
       document.getElementById("bank-tx-table-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return;
+  }
+
+  const assetAddBtn = e.target.closest("[data-asset-add-branch]");
+  if (assetAddBtn) {
+    const brSel = document.getElementById("asset-branch");
+    if (brSel) brSel.value = assetAddBtn.dataset.assetAddBranch;
+    const formEl = document.getElementById("asset-form");
+    formEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const nameEl = document.getElementById("asset-name");
+    if (nameEl) setTimeout(() => nameEl.focus(), 120);
+    return;
+  }
+
+  const assetFilterBtn = e.target.closest("[data-asset-branch-filter]");
+  if (assetFilterBtn) {
+    const sel = document.getElementById("asset-filter-branch");
+    if (sel) {
+      const targetId = assetFilterBtn.dataset.assetBranchFilter;
+      sel.value = targetId === "all" ? "all" : sel.value === targetId ? "all" : targetId;
+      renderAssetView();
+      document.getElementById("asset-report-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     return;
   }
