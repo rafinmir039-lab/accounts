@@ -1029,6 +1029,8 @@ function getCourierNormalized(c) {
   const isDaily = c.entryMode === "daily";
   const qty = isDaily ? Number(c.qty || 0) : 1;
   const sentAmount = isDaily ? Number(c.sentAmount || 0) : Number(c.codAmount || 0);
+  const returnQty = isDaily ? Number(c.returnQty || 0) : c.status === "returned" ? 1 : 0;
+  const returnAmount = isDaily ? Number(c.returnAmount || 0) : c.status === "returned" ? Number(c.codAmount || 0) : 0;
   const collectedAmount = isDaily
     ? Number(c.collectedAmount || 0)
     : c.status === "delivered"
@@ -1038,7 +1040,7 @@ function getCourierNormalized(c) {
   const noteText = isDaily
     ? c.note || ""
     : [c.customer, c.phone, c.trackingId, c.address].filter(Boolean).join(" • ");
-  return { isDaily, qty, sentAmount, collectedAmount, deliveryCharge, noteText };
+  return { isDaily, qty, sentAmount, returnQty, returnAmount, collectedAmount, deliveryCharge, noteText };
 }
 
 function renderGlobalChrome(summary) {
@@ -1049,7 +1051,8 @@ function renderGlobalChrome(summary) {
   for (const c of state.couriers) {
     const norm = getCourierNormalized(c);
     const svc = c.service || "Courier";
-    servicePending[svc] = (servicePending[svc] || 0) + norm.sentAmount - norm.collectedAmount - norm.deliveryCharge;
+    servicePending[svc] =
+      (servicePending[svc] || 0) + norm.sentAmount - norm.returnAmount - norm.collectedAmount - norm.deliveryCharge;
   }
   const activePendingCouriers = Object.values(servicePending).filter((v) => v > 0.005).length;
   const courBadge = document.getElementById("badge-courier");
@@ -1081,7 +1084,7 @@ function renderDashboard(summary) {
   for (const c of state.couriers) {
     const norm = getCourierNormalized(c);
     if (c.isoDate === today) todayCourierQty += norm.qty;
-    courierReceivable += norm.sentAmount - norm.collectedAmount - norm.deliveryCharge;
+    courierReceivable += norm.sentAmount - norm.returnAmount - norm.collectedAmount - norm.deliveryCharge;
   }
 
   document.getElementById("total-balance").textContent = formatMoney(summary.totalBalance);
@@ -1286,10 +1289,13 @@ function renderCourierView() {
   const today = todayISO();
   let totalSent = 0;
   let totalQty = 0;
+  let totalReturnQty = 0;
+  let totalReturnAmt = 0;
   let totalCollected = 0;
   let totalCharge = 0;
   let todaySent = 0;
   let todayQty = 0;
+  let todayReturnAmt = 0;
   let todayCollected = 0;
 
   const serviceStats = {};
@@ -1298,32 +1304,44 @@ function renderCourierView() {
     const norm = getCourierNormalized(c);
     totalSent += norm.sentAmount;
     totalQty += norm.qty;
+    totalReturnQty += norm.returnQty;
+    totalReturnAmt += norm.returnAmount;
     totalCollected += norm.collectedAmount;
     totalCharge += norm.deliveryCharge;
 
     if (c.isoDate === today) {
       todaySent += norm.sentAmount;
       todayQty += norm.qty;
+      todayReturnAmt += norm.returnAmount;
       todayCollected += norm.collectedAmount;
     }
 
     const svc = c.service || "Other";
     if (!serviceStats[svc]) {
-      serviceStats[svc] = { service: svc, qty: 0, sent: 0, collected: 0, charge: 0, todaySent: 0, todayQty: 0, todayCollected: 0 };
+      serviceStats[svc] = {
+        service: svc,
+        qty: 0,
+        sent: 0,
+        returnQty: 0,
+        returnAmt: 0,
+        collected: 0,
+        charge: 0,
+        todayQty: 0
+      };
     }
     const ss = serviceStats[svc];
     ss.qty += norm.qty;
     ss.sent += norm.sentAmount;
+    ss.returnQty += norm.returnQty;
+    ss.returnAmt += norm.returnAmount;
     ss.collected += norm.collectedAmount;
     ss.charge += norm.deliveryCharge;
     if (c.isoDate === today) {
-      ss.todaySent += norm.sentAmount;
       ss.todayQty += norm.qty;
-      ss.todayCollected += norm.collectedAmount;
     }
   }
 
-  const pendingReceivable = totalSent - totalCollected - totalCharge;
+  const pendingReceivable = totalSent - totalReturnAmt - totalCollected - totalCharge;
 
   document.getElementById("cour-total-sent").textContent = formatMoney(totalSent);
   document.getElementById("cour-today-sent-note").textContent = `Today: ${formatMoney(todaySent)}`;
@@ -1331,6 +1349,8 @@ function renderCourierView() {
   document.getElementById("cour-today-qty-note").textContent = `Today: ${todayQty} pcs`;
   document.getElementById("cour-total-collected").textContent = formatMoney(totalCollected);
   document.getElementById("cour-today-collected-note").textContent = `Today: ${formatMoney(todayCollected)}`;
+  document.getElementById("cour-total-return-amt").textContent = formatMoney(totalReturnAmt);
+  document.getElementById("cour-return-qty-note").textContent = `${totalReturnQty} return pcs • Today: ${formatMoney(todayReturnAmt)}`;
   document.getElementById("cour-pending-cod").textContent = formatMoney(pendingReceivable);
   document.getElementById("cour-total-charge-note").textContent = `Charges: ${formatMoney(totalCharge)}`;
 
@@ -1342,22 +1362,22 @@ function renderCourierView() {
   } else {
     serviceGrid.innerHTML = serviceList
       .map((ss) => {
-        const due = ss.sent - ss.collected - ss.charge;
+        const due = ss.sent - ss.returnAmt - ss.collected - ss.charge;
         const isSel = serviceFilter === ss.service;
         return `
           <div class="account-card branch-card ${isSel ? "selected" : ""}">
             <div class="account-card-top">
               <div>
                 <div class="account-card-title">${escapeHtml(ss.service)}</div>
-                <div class="account-card-sub">Total: ${ss.qty} pcs • Today: ${ss.todayQty} pcs</div>
+                <div class="account-card-sub">Sent: ${ss.qty} pcs • Return: ${ss.returnQty} pcs</div>
               </div>
               <span class="badge ${due > 0.005 ? "pending" : "delivered"}">${due > 0.005 ? "Due" : "Clear"}</span>
             </div>
             <div class="supplier-stats-mini">
               <div><span>Sent</span><strong>${formatMoney(ss.sent)}</strong></div>
               <div><span>Collected</span><strong>${formatMoney(ss.collected)}</strong></div>
-              <div><span>Today Sent</span><strong>${formatMoney(ss.todaySent)}</strong></div>
-              <div><span>Today Coll.</span><strong>${formatMoney(ss.todayCollected)}</strong></div>
+              <div><span>Return</span><strong>${formatMoney(ss.returnAmt)}</strong></div>
+              <div><span>Charge</span><strong>${formatMoney(ss.charge)}</strong></div>
             </div>
             <div class="branch-stats-line">
               <span>Pending Receivable</span>
@@ -1392,13 +1412,15 @@ function renderCourierView() {
   const tbody = document.getElementById("courier-list");
   const tfoot = document.getElementById("cour-table-foot");
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No courier entries found for selected filters.</td></tr>`;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No courier entries found for selected filters.</td></tr>`;
     tfoot.innerHTML = "";
     return;
   }
 
   let fQty = 0;
   let fSent = 0;
+  let fReturnQty = 0;
+  let fReturnAmt = 0;
   let fCollected = 0;
   let fCharge = 0;
 
@@ -1407,14 +1429,22 @@ function renderCourierView() {
       const norm = getCourierNormalized(c);
       fQty += norm.qty;
       fSent += norm.sentAmount;
+      fReturnQty += norm.returnQty;
+      fReturnAmt += norm.returnAmount;
       fCollected += norm.collectedAmount;
       fCharge += norm.deliveryCharge;
+      const returnCell =
+        norm.returnQty > 0 || norm.returnAmount > 0
+          ? `${formatMoney(norm.returnAmount)}<span class="sub-cell">${norm.returnQty} pcs</span>`
+          : "-";
+
       return `
       <tr>
         <td>${escapeHtml(formatDisplayDate(c.isoDate))}</td>
         <td><strong>${escapeHtml(c.service || "Courier")}</strong></td>
         <td class="num">${norm.qty}</td>
         <td class="num">${formatMoney(norm.sentAmount)}</td>
+        <td class="num">${returnCell}</td>
         <td class="num"><strong>${formatMoney(norm.collectedAmount)}</strong></td>
         <td class="num">${norm.deliveryCharge > 0 ? formatMoney(norm.deliveryCharge) : "-"}</td>
         <td>
@@ -1434,6 +1464,7 @@ function renderCourierView() {
       <td colspan="2">Total (${filtered.length} entr${filtered.length === 1 ? "y" : "ies"})</td>
       <td class="num">${fQty}</td>
       <td class="num">${formatMoney(fSent)}</td>
+      <td class="num">${formatMoney(fReturnAmt)} (${fReturnQty} pcs)</td>
       <td class="num">${formatMoney(fCollected)}</td>
       <td class="num">${formatMoney(fCharge)}</td>
       <td colspan="2"></td>
@@ -2598,14 +2629,16 @@ document.getElementById("courier-form").addEventListener("submit", async (e) => 
   const isoDate = document.getElementById("cour-date").value || todayISO();
   const qty = parseFloat(document.getElementById("cour-qty").value) || 0;
   const sentAmount = parseFloat(document.getElementById("cour-sent").value) || 0;
+  const returnQty = parseFloat(document.getElementById("cour-return-qty").value) || 0;
+  const returnAmount = parseFloat(document.getElementById("cour-return-amt").value) || 0;
   const collectedAmount = parseFloat(document.getElementById("cour-collected").value) || 0;
   const deliveryCharge = parseFloat(document.getElementById("cour-charge").value) || 0;
   const note = document.getElementById("cour-note").value.trim();
   const includeInAccounts = document.getElementById("cour-sync").checked;
   const meta = getSelectedAccountMeta("cour-channel", "cour-account");
 
-  if (qty <= 0 && sentAmount <= 0 && collectedAmount <= 0) {
-    showToast("Enter parcel quantity, sent amount, or collected amount", "error");
+  if (qty <= 0 && sentAmount <= 0 && returnQty <= 0 && returnAmount <= 0 && collectedAmount <= 0) {
+    showToast("Enter parcel quantity, sent, return, or collected amount", "error");
     return;
   }
 
@@ -2618,6 +2651,8 @@ document.getElementById("courier-form").addEventListener("submit", async (e) => 
       service,
       qty,
       sentAmount,
+      returnQty,
+      returnAmount,
       collectedAmount,
       deliveryCharge,
       includeInAccounts,
@@ -2629,6 +2664,8 @@ document.getElementById("courier-form").addEventListener("submit", async (e) => 
     });
     document.getElementById("cour-qty").value = "0";
     document.getElementById("cour-sent").value = "0";
+    document.getElementById("cour-return-qty").value = "0";
+    document.getElementById("cour-return-amt").value = "0";
     document.getElementById("cour-collected").value = "0";
     document.getElementById("cour-charge").value = "0";
     document.getElementById("cour-note").value = "";
@@ -2650,7 +2687,7 @@ document.getElementById("cour-reset-btn").addEventListener("click", () => {
 });
 
 document.getElementById("cour-export-btn").addEventListener("click", () => {
-  const headers = ["Date", "Courier", "Quantity", "Parcel Sent", "Collected", "Charge", "Channel", "Note"];
+  const headers = ["Date", "Courier", "Quantity", "Parcel Sent", "Return Qty", "Return Amount", "Collected", "Charge", "Channel", "Note"];
   const rows = state.couriers.map((c) => {
     const norm = getCourierNormalized(c);
     return [
@@ -2658,6 +2695,8 @@ document.getElementById("cour-export-btn").addEventListener("click", () => {
       c.service || "Courier",
       String(norm.qty),
       norm.sentAmount.toFixed(2),
+      String(norm.returnQty),
+      norm.returnAmount.toFixed(2),
       norm.collectedAmount.toFixed(2),
       norm.deliveryCharge.toFixed(2),
       channelLabel(c.channel || "cash", c.accountName),
