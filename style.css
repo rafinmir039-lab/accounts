@@ -1660,6 +1660,118 @@ tfoot tr.total-row td {
 .due-countdown.upcoming { color: var(--primary); }
 .due-countdown.paid { color: var(--success); }
 
+/* Printable Daily Top Sheet */
+.top-sheet-print-only {
+  display: none;
+}
+
+.top-sheet-doc {
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.top-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #0f172a;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  gap: 16px;
+}
+
+.top-sheet-head h2 {
+  font-size: 20px;
+  margin-bottom: 2px;
+}
+
+.top-sheet-head-right {
+  text-align: right;
+}
+
+.top-sheet-badge {
+  display: inline-block;
+  border: 1.5px solid #0f172a;
+  padding: 3px 10px;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.top-sheet-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.top-sheet-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.top-sheet-box span {
+  display: block;
+  font-size: 11px;
+  color: #475569;
+  margin-bottom: 3px;
+}
+
+.top-sheet-box strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-sheet-channels {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  font-size: 12.5px;
+}
+
+.top-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.top-sheet-table th,
+.top-sheet-table td {
+  border: 1px solid #cbd5e1;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.top-sheet-table th {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.top-sheet-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 48px;
+  padding: 0 12px;
+}
+
+.top-sheet-sig-line {
+  width: 180px;
+  border-top: 1px solid #334155;
+  padding-top: 5px;
+  text-align: center;
+  font-size: 12px;
+  color: #334155;
+}
+
 /* Print Styles */
 @media print {
   .sidebar,
@@ -1681,5 +1793,15 @@ tfoot tr.total-row td {
 
   .card {
     box-shadow: none;
+  }
+
+  body.printing-top-sheet #auth-section,
+  body.printing-top-sheet #app-section,
+  body.printing-top-sheet dialog {
+    display: none !important;
+  }
+
+  body.printing-top-sheet #top-sheet-print-area {
+    display: block !important;
   }
 }
