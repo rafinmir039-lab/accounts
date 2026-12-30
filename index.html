@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -761,7 +761,7 @@
 
         <!-- 5. COURIER VIEW -->
         <section id="view-courier" class="view-panel">
-          <div class="summary-grid cols-4">
+          <div class="summary-grid cols-5">
             <div class="card accent">
               <h4>Total Parcel Sent</h4>
               <h3 id="cour-total-sent">৳ 0.00</h3>
@@ -777,6 +777,11 @@
               <h3 id="cour-total-collected">৳ 0.00</h3>
               <p id="cour-today-collected-note" class="card-meta">Today: ৳ 0.00</p>
             </div>
+            <div class="card warn">
+              <h4>Return Parcel &amp; Amt</h4>
+              <h3 id="cour-total-return-amt">৳ 0.00</h3>
+              <p id="cour-return-qty-note" class="card-meta">0 return pcs • Today: ৳ 0.00</p>
+            </div>
             <div class="card expense">
               <h4>Pending at Courier</h4>
               <h3 id="cour-pending-cod">৳ 0.00</h3>
@@ -787,7 +792,7 @@
           <form id="courier-form" class="form-card">
             <div class="card-head">
               <h3>Daily Courier Entry (Manual)</h3>
-              <span class="hint">Ajke koto takar parcel dilen, koto quantity, ar koto taka tule anlen</span>
+              <span class="hint">Ajke koto takar parcel dilen, koto quantity, return parcel &amp; koto taka tule anlen</span>
             </div>
             <div class="form-row">
               <div class="field">
@@ -818,6 +823,14 @@
             </div>
             <div class="form-row">
               <div class="field">
+                <label for="cour-return-qty">Return Parcel Qty</label>
+                <input type="number" id="cour-return-qty" placeholder="0" step="1" min="0" value="0">
+              </div>
+              <div class="field">
+                <label for="cour-return-amt">Return Amount (৳)</label>
+                <input type="number" id="cour-return-amt" placeholder="0.00" step="0.01" min="0" value="0">
+              </div>
+              <div class="field">
                 <label for="cour-collected">Collected / Tule Anci (৳)</label>
                 <input type="number" id="cour-collected" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
@@ -825,6 +838,8 @@
                 <label for="cour-charge">Delivery Charge (Opt.)</label>
                 <input type="number" id="cour-charge" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
+            </div>
+            <div class="form-row">
               <div class="field">
                 <label for="cour-channel">Received Into</label>
                 <select id="cour-channel">
@@ -837,8 +852,6 @@
                 <label for="cour-account">Select Account</label>
                 <select id="cour-account"></select>
               </div>
-            </div>
-            <div class="form-row">
               <div class="field field-wide">
                 <label for="cour-note">Note / Ref (Optional)</label>
                 <input type="text" id="cour-note" placeholder="e.g. Steadfast daily batch, return 2 pcs, invoice ref">
@@ -884,6 +897,7 @@
                   <th>Courier Service</th>
                   <th class="num">Qty</th>
                   <th class="num">Parcel Sent (৳)</th>
+                  <th class="num">Return (Qty / ৳)</th>
                   <th class="num">Collected (৳)</th>
                   <th class="num">Charge (৳)</th>
                   <th>Channel &amp; Note</th>
@@ -1667,7 +1681,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="app.js?v=9"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
