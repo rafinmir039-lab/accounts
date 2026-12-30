@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -202,6 +202,29 @@
             <line x1="12" y1="22.08" x2="12" y2="12"/>
           </svg>
           <span class="nav-label">Asset</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="cheque">
+          <svg class="nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <line x1="6" y1="10" x2="14" y2="10"/>
+            <line x1="6" y1="14" x2="11" y2="14"/>
+            <polyline points="15 14 17 16 20 12"/>
+          </svg>
+          <span class="nav-label">Cheque List</span>
+          <span id="badge-cheque" class="nav-badge warn hidden">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="loan">
+          <svg class="nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+            <path d="M9 16l2 2 4-4"/>
+          </svg>
+          <span class="nav-label">Loan &amp; Investment</span>
+          <span id="badge-loan" class="nav-badge warn hidden">0</span>
         </button>
 
         <button type="button" class="nav-item" data-view="setting">
@@ -755,6 +778,8 @@
                     <option value="sale">Sale</option>
                     <option value="courier">Courier</option>
                     <option value="supplier">Supplier Payment</option>
+                    <option value="cheque">Cheque</option>
+                    <option value="loan">Loan &amp; EMI</option>
                     <option value="bank">Bank</option>
                     <option value="mobile_bank">Mobile Bank</option>
                   </select>
@@ -1775,7 +1800,269 @@
           </div>
         </section>
 
-        <!-- 11. SETTING VIEW -->
+        <!-- 11. CHEQUE LIST VIEW -->
+        <section id="view-cheque" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card">
+              <h4>Total Cheques</h4>
+              <h3 id="chq-kpi-total">0</h3>
+              <p id="chq-kpi-total-amt" class="card-meta">৳ 0.00</p>
+            </div>
+            <div class="card warn">
+              <h4>In Hand (Not Deposited)</h4>
+              <h3 id="chq-kpi-inhand-amt">৳ 0.00</h3>
+              <p id="chq-kpi-inhand-count" class="card-meta">0 cheques pending deposit</p>
+            </div>
+            <div class="card income">
+              <h4>Deposited / Cleared</h4>
+              <h3 id="chq-kpi-deposited-amt">৳ 0.00</h3>
+              <p id="chq-kpi-deposited-count" class="card-meta">0 cheques cleared</p>
+            </div>
+            <div class="card expense">
+              <h4>Bounced / Cancelled</h4>
+              <h3 id="chq-kpi-bounced-amt">৳ 0.00</h3>
+              <p id="chq-kpi-bounced-count" class="card-meta">0 cheques</p>
+            </div>
+          </div>
+
+          <form id="cheque-form" class="form-card">
+            <div class="card-head">
+              <h3>Add Cheque Entry</h3>
+              <span class="hint">Kar name, kon bank, kon serial &amp; deposit hoyeche kina track korun</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="chq-direction">Cheque Type</label>
+                <select id="chq-direction">
+                  <option value="received">Received (Party / Customer)</option>
+                  <option value="issued">Issued (We gave to Party)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="chq-party">Party / Person Name</label>
+                <input type="text" id="chq-party" placeholder="Kar name cheque" required>
+              </div>
+              <div class="field">
+                <label for="chq-bank">Bank Name</label>
+                <input type="text" id="chq-bank" placeholder="e.g. Islami Bank, DBBL, BRAC" required>
+              </div>
+              <div class="field">
+                <label for="chq-serial">Cheque Serial / No</label>
+                <input type="text" id="chq-serial" placeholder="e.g. CHQ-492018" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="chq-amount">Cheque Amount (৳)</label>
+                <input type="number" id="chq-amount" step="0.01" min="0.01" placeholder="0.00" required>
+              </div>
+              <div class="field">
+                <label for="chq-date">Cheque Date</label>
+                <input type="date" id="chq-date" required>
+              </div>
+              <div class="field">
+                <label for="chq-deposit-date">Deposit Date (Opt.)</label>
+                <input type="date" id="chq-deposit-date">
+              </div>
+              <div class="field">
+                <label for="chq-status">Current Status</label>
+                <select id="chq-status">
+                  <option value="in_hand">In Hand (Not Deposited)</option>
+                  <option value="deposited">Deposited / Cleared</option>
+                  <option value="bounced">Bounced / Returned</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="chq-bank-account">Sync with Bank Account (Opt.)</label>
+                <select id="chq-bank-account">
+                  <option value="">Track Only (Manual)</option>
+                </select>
+              </div>
+              <div class="field field-wide">
+                <label for="chq-note">Note / Phone (Optional)</label>
+                <input type="text" id="chq-note" placeholder="Party phone, invoice or remarks">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn primary">Save Cheque</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="table-container">
+            <div class="toolbar">
+              <h3>Cheque Register</h3>
+              <div class="toolbar-controls">
+                <input type="search" id="chq-search" placeholder="Search name, bank, serial...">
+                <select id="chq-filter-status">
+                  <option value="all">All Statuses</option>
+                  <option value="in_hand">In Hand (Not Deposited)</option>
+                  <option value="deposited">Deposited / Cleared</option>
+                  <option value="bounced">Bounced</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <select id="chq-filter-direction">
+                  <option value="all">All Types</option>
+                  <option value="received">Received</option>
+                  <option value="issued">Issued</option>
+                </select>
+                <button type="button" id="chq-export-btn" class="btn secondary btn-sm">Export CSV</button>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Party Name</th>
+                  <th>Bank &amp; Serial No</th>
+                  <th class="num">Amount</th>
+                  <th>Deposit Status</th>
+                  <th>Note</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="cheque-list"></tbody>
+              <tfoot id="chq-table-foot"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- 12. LOAN & INVESTMENT VIEW -->
+        <section id="view-loan" class="view-panel">
+          <div class="summary-grid cols-4">
+            <div class="card accent">
+              <h4>Total Loan / Investment</h4>
+              <h3 id="loan-kpi-principal">৳ 0.00</h3>
+              <p id="loan-kpi-count" class="card-meta">0 active accounts</p>
+            </div>
+            <div class="card income">
+              <h4>Total EMI Paid (Done)</h4>
+              <h3 id="loan-kpi-paid">৳ 0.00</h3>
+              <p id="loan-kpi-paid-count" class="card-meta">0 EMIs done</p>
+            </div>
+            <div class="card balance">
+              <h4>Remaining Payable</h4>
+              <h3 id="loan-kpi-remaining">৳ 0.00</h3>
+              <p id="loan-kpi-rem-count" class="card-meta">0 EMIs pending</p>
+            </div>
+            <div class="card warn">
+              <h4>Next / Pending EMI</h4>
+              <h3 id="loan-kpi-pending-emi">৳ 0.00</h3>
+              <p id="loan-kpi-next-note" class="card-meta">No pending EMI</p>
+            </div>
+          </div>
+
+          <form id="loan-form" class="form-card">
+            <div class="card-head">
+              <h3>Add Loan or Investment</h3>
+              <span class="hint">Kar theke koto taka, kon month-e niyechen &amp; monthly koto EMI</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="loan-type">Account Type</label>
+                <select id="loan-type">
+                  <option value="loan_taken">Loan Taken (Pay EMI)</option>
+                  <option value="investment_received">Investment Received (Pay Return/EMI)</option>
+                  <option value="loan_given">Loan / Investment Given (Receive EMI)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="loan-party">Lender / Investor Name</label>
+                <input type="text" id="loan-party" placeholder="e.g. BRAC Bank, Partner Name" required>
+              </div>
+              <div class="field">
+                <label for="loan-amount">Principal Amount (৳)</label>
+                <input type="number" id="loan-amount" step="0.01" min="0.01" placeholder="0.00" required>
+              </div>
+              <div class="field">
+                <label for="loan-emi">Monthly EMI Amount (৳)</label>
+                <input type="number" id="loan-emi" step="0.01" min="0.01" placeholder="0.00" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="loan-months">Total Months (EMIs)</label>
+                <input type="number" id="loan-months" step="1" min="1" max="360" value="12" required>
+              </div>
+              <div class="field">
+                <label for="loan-start-date">Loan Taken Date</label>
+                <input type="date" id="loan-start-date" required>
+              </div>
+              <div class="field">
+                <label for="loan-emi-date">First EMI Due Date</label>
+                <input type="date" id="loan-emi-date" required>
+              </div>
+              <div class="field">
+                <label for="loan-channel">Cash / Bank Sync (Opt.)</label>
+                <select id="loan-channel">
+                  <option value="none">Track Only (Don't alter Cash/Bank)</option>
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Account</option>
+                  <option value="mobile_bank">Mobile Bank</option>
+                </select>
+              </div>
+              <div class="field hidden" id="loan-account-wrap">
+                <label for="loan-account">Select Account</label>
+                <select id="loan-account"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field field-wide">
+                <label for="loan-note">Note / Terms (Optional)</label>
+                <input type="text" id="loan-note" placeholder="Interest rate, phone, agreement ref">
+              </div>
+              <div class="field field-action">
+                <button type="submit" class="btn primary">Save Loan / Investment</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="toolbar mb-12">
+            <h3>Active Loans &amp; Investments</h3>
+            <span class="hint">Monthly EMI amount, progress &amp; due date countdown</span>
+          </div>
+          <div id="loan-cards-grid" class="account-cards-grid"></div>
+
+          <div id="loan-schedule-card" class="table-container">
+            <div class="toolbar">
+              <div>
+                <h3>Monthly EMI Schedule</h3>
+                <p class="hint">Mark Done when paid; unpaid months remain Pending with date countdown</p>
+              </div>
+              <div class="toolbar-controls">
+                <select id="loan-filter-loan">
+                  <option value="all">All Loans &amp; Investments</option>
+                </select>
+                <select id="loan-filter-status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="done">Done (Paid)</option>
+                </select>
+                <input type="month" id="loan-filter-month" title="Filter by EMI month">
+                <button type="button" id="loan-reset-btn" class="btn secondary btn-sm">Reset</button>
+                <button type="button" id="loan-export-btn" class="btn primary btn-sm">Export CSV</button>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Month &amp; EMI #</th>
+                  <th>Lender / Investor</th>
+                  <th>EMI Due Date &amp; Countdown</th>
+                  <th class="num">EMI Amount</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="loan-schedule-list"></tbody>
+              <tfoot id="loan-table-foot"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- 13. SETTING VIEW -->
         <section id="view-setting" class="view-panel">
           <div class="two-col-grid">
             <form id="settings-form" class="form-card">
@@ -1915,7 +2202,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=11"></script>
+  <script type="module" src="app.js?v=12"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
