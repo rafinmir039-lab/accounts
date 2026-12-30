@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -405,26 +405,29 @@
           <div class="card daily-closing-banner mt-16">
             <div class="toolbar">
               <div>
-                <h3>Today's Closing Report (Ajker Hisab)</h3>
-                <span class="hint">Ajke koto taka dhuklo, koto khoroc holo &amp; ekhon koto taka ase</span>
+                <h3>Today's Top Sheet</h3>
+                <span class="hint">Today's Credit (+), Debit (-), Net &amp; Available Balance</span>
               </div>
-              <button type="button" class="btn primary btn-sm" data-nav="report">Full Daily Report</button>
+              <div class="btn-group">
+                <button type="button" class="btn secondary btn-sm" data-print-top-sheet>Print Top Sheet</button>
+                <button type="button" class="btn primary btn-sm" data-nav="report">Full Report</button>
+              </div>
             </div>
             <div class="daily-closing-grid">
               <div class="closing-stat in">
-                <span>Ajke Dhuklo (Today In)</span>
+                <span>Today's Credit (+)</span>
                 <strong id="dash-rep-today-in">৳ 0.00</strong>
               </div>
               <div class="closing-stat out">
-                <span>Ajke Khoroc (Today Out)</span>
+                <span>Today's Debit (-)</span>
                 <strong id="dash-rep-today-out">৳ 0.00</strong>
               </div>
               <div class="closing-stat net">
-                <span>Ajker Net (In - Out)</span>
+                <span>Today's Net</span>
                 <strong id="dash-rep-today-net">৳ 0.00</strong>
               </div>
               <div class="closing-stat bal">
-                <span>Ekhon Mot Ase (Available)</span>
+                <span>Available Balance</span>
                 <strong id="dash-rep-available">৳ 0.00</strong>
               </div>
             </div>
@@ -544,26 +547,29 @@
           <div class="card daily-closing-banner mt-16">
             <div class="toolbar">
               <div>
-                <h3>Today's Summary (Ajker Hisab)</h3>
-                <span class="hint">Ajke koto dhuklo, koto khoroc holo &amp; mot koto taka ase</span>
+                <h3>Today's Top Sheet</h3>
+                <span class="hint">Today's Credit (+), Debit (-), Net &amp; Available Balance</span>
               </div>
-              <button type="button" class="btn primary btn-sm" data-nav="report">Full Report</button>
+              <div class="btn-group">
+                <button type="button" class="btn secondary btn-sm" data-print-top-sheet>Print Top Sheet</button>
+                <button type="button" class="btn primary btn-sm" data-nav="report">Full Report</button>
+              </div>
             </div>
             <div class="daily-closing-grid">
               <div class="closing-stat in">
-                <span>Ajke Dhuklo (Income)</span>
+                <span>Today's Credit (+)</span>
                 <strong id="exp-foot-today-in">৳ 0.00</strong>
               </div>
               <div class="closing-stat out">
-                <span>Ajke Khoroc (Expense)</span>
+                <span>Today's Debit (-)</span>
                 <strong id="exp-foot-today-out">৳ 0.00</strong>
               </div>
               <div class="closing-stat net">
-                <span>Ajker Net</span>
+                <span>Today's Net</span>
                 <strong id="exp-foot-today-net">৳ 0.00</strong>
               </div>
               <div class="closing-stat bal">
-                <span>Ekhon Mot Ase (Available)</span>
+                <span>Available Balance</span>
                 <strong id="exp-foot-available">৳ 0.00</strong>
               </div>
             </div>
@@ -913,26 +919,29 @@
           <div class="card daily-closing-banner mt-16">
             <div class="toolbar">
               <div>
-                <h3>Today's Summary (Ajker Hisab)</h3>
-                <span class="hint">Ajke koto dhuklo, koto khoroc holo &amp; mot koto taka ase</span>
+                <h3>Today's Top Sheet</h3>
+                <span class="hint">Today's Credit (+), Debit (-), Net &amp; Available Balance</span>
               </div>
-              <button type="button" class="btn primary btn-sm" data-nav="report">Full Report</button>
+              <div class="btn-group">
+                <button type="button" class="btn secondary btn-sm" data-print-top-sheet>Print Top Sheet</button>
+                <button type="button" class="btn primary btn-sm" data-nav="report">Full Report</button>
+              </div>
             </div>
             <div class="daily-closing-grid">
               <div class="closing-stat in">
-                <span>Ajke Dhuklo (Income)</span>
+                <span>Today's Credit (+)</span>
                 <strong id="inc-foot-today-in">৳ 0.00</strong>
               </div>
               <div class="closing-stat out">
-                <span>Ajke Khoroc (Expense)</span>
+                <span>Today's Debit (-)</span>
                 <strong id="inc-foot-today-out">৳ 0.00</strong>
               </div>
               <div class="closing-stat net">
-                <span>Ajker Net</span>
+                <span>Today's Net</span>
                 <strong id="inc-foot-today-net">৳ 0.00</strong>
               </div>
               <div class="closing-stat bal">
-                <span>Ekhon Mot Ase (Available)</span>
+                <span>Available Balance</span>
                 <strong id="inc-foot-available">৳ 0.00</strong>
               </div>
             </div>
@@ -953,7 +962,7 @@
               <p id="cour-today-qty-note" class="card-meta">Today: 0 pcs</p>
             </div>
             <div class="card income">
-              <h4>Collected (Tule Anci)</h4>
+              <h4>Collected Amount</h4>
               <h3 id="cour-total-collected">৳ 0.00</h3>
               <p id="cour-today-collected-note" class="card-meta">Today: ৳ 0.00</p>
             </div>
@@ -972,7 +981,7 @@
           <form id="courier-form" class="form-card">
             <div class="card-head">
               <h3>Daily Courier Entry (Manual)</h3>
-              <span class="hint">Ajke koto takar parcel dilen, koto quantity, return parcel &amp; koto taka tule anlen</span>
+              <span class="hint">Record daily parcel quantity, sent amount, returns &amp; collected cash</span>
             </div>
             <div class="form-row">
               <div class="field">
@@ -1011,7 +1020,7 @@
                 <input type="number" id="cour-return-amt" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
               <div class="field">
-                <label for="cour-collected">Collected / Tule Anci (৳)</label>
+                <label for="cour-collected">Collected Amount (৳)</label>
                 <input type="number" id="cour-collected" placeholder="0.00" step="0.01" min="0" value="0">
               </div>
               <div class="field">
@@ -1042,7 +1051,7 @@
             </div>
             <label class="checkbox-inline">
               <input type="checkbox" id="cour-sync" checked>
-              <span>Automatically add Collected (Tule Anci) as Income and Delivery Charge as Expense in Ledger &amp; Balance</span>
+              <span>Automatically add Collected Amount as Credit (Income) and Delivery Charge as Debit (Expense) in Ledger &amp; Balance</span>
             </label>
           </form>
 
@@ -1215,28 +1224,31 @@
         <!-- 7. REPORT VIEW -->
         <section id="view-report" class="view-panel">
           <div class="card daily-closing-banner mb-12">
-            <div class="card-head">
-              <h3>Today's Cash &amp; Closing Report (Ajker Hisab)</h3>
-              <span id="rep-today-date-label" class="hint">Today</span>
+            <div class="toolbar">
+              <div>
+                <h3>Today's Top Sheet</h3>
+                <span id="rep-today-date-label" class="hint">Today</span>
+              </div>
+              <button type="button" id="rep-print-today-btn" class="btn primary btn-sm no-print" data-print-top-sheet>Print Today's Top Sheet</button>
             </div>
             <div class="daily-closing-grid">
               <div class="closing-stat in">
-                <span>Ajke Dhuklo (Today In)</span>
+                <span>Today's Credit (+)</span>
                 <strong id="rep-today-in">৳ 0.00</strong>
-                <small id="rep-today-in-note">0 income entries</small>
+                <small id="rep-today-in-note">0 credit entries</small>
               </div>
               <div class="closing-stat out">
-                <span>Ajke Khoroc (Today Out)</span>
+                <span>Today's Debit (-)</span>
                 <strong id="rep-today-out">৳ 0.00</strong>
-                <small id="rep-today-out-note">0 expense entries</small>
+                <small id="rep-today-out-note">0 debit entries</small>
               </div>
               <div class="closing-stat net">
-                <span>Ajker Net (In - Out)</span>
+                <span>Today's Net</span>
                 <strong id="rep-today-net">৳ 0.00</strong>
-                <small>Today's surplus / deficit</small>
+                <small>Credit - Debit</small>
               </div>
               <div class="closing-stat bal">
-                <span>Ekhon Mot Taka Ase</span>
+                <span>Available Balance</span>
                 <strong id="rep-available-balance">৳ 0.00</strong>
                 <small id="rep-available-note">Cash + Bank + Mobile Bank</small>
               </div>
@@ -1308,19 +1320,22 @@
           </div>
 
           <div class="table-container mb-12">
-            <div class="card-head">
-              <h3>Today's Entries (Ajker Income &amp; Expense)</h3>
-              <span class="hint">All regular entries, sales &amp; collections recorded today</span>
+            <div class="toolbar">
+              <div>
+                <h3>Today's Transactions</h3>
+                <span class="hint">All credit &amp; debit entries recorded today</span>
+              </div>
+              <button type="button" class="btn secondary btn-sm no-print" data-print-top-sheet>Print Top Sheet</button>
             </div>
             <table>
               <thead>
                 <tr>
-                  <th>Time / Date</th>
+                  <th>Date</th>
                   <th>Particulars</th>
                   <th>Category</th>
                   <th>Channel</th>
-                  <th class="num">Khoroc (-)</th>
-                  <th class="num">Dhuklo (+)</th>
+                  <th class="num">Debit (-)</th>
+                  <th class="num">Credit (+)</th>
                 </tr>
               </thead>
               <tbody id="rep-today-entries-list"></tbody>
@@ -1330,17 +1345,17 @@
 
           <div class="table-container">
             <div class="card-head">
-              <h3>Daily Closing Statement (Date-wise Report)</h3>
-              <span class="hint">Per-day Dhuklo, Khoroc, Net &amp; Closing Balance (Mot Ase)</span>
+              <h3>Daily Closing Statement</h3>
+              <span class="hint">Per-day Credit (+), Debit (-), Day Net &amp; Closing Balance</span>
             </div>
             <table>
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th class="num">Dhuklo (+)</th>
-                  <th class="num">Khoroc (-)</th>
+                  <th class="num">Credit (+)</th>
+                  <th class="num">Debit (-)</th>
                   <th class="num">Day Net</th>
-                  <th class="num">Closing Balance (Ase)</th>
+                  <th class="num">Closing Balance</th>
                 </tr>
               </thead>
               <tbody id="rep-daily-closing-list"></tbody>
@@ -1776,7 +1791,7 @@
                 <div id="asset-rep-branches" class="bar-list"></div>
               </div>
               <div class="card report-card">
-                <h3>Asset-wise Breakdown (Ki Ki Asset &amp; Amount)</h3>
+                <h3>Asset-wise Breakdown (Items &amp; Value)</h3>
                 <div id="asset-rep-items" class="bar-list"></div>
               </div>
             </div>
@@ -1828,7 +1843,7 @@
           <form id="cheque-form" class="form-card">
             <div class="card-head">
               <h3>Add Cheque Entry</h3>
-              <span class="hint">Kar name, kon bank, kon serial &amp; deposit hoyeche kina track korun</span>
+              <span class="hint">Track party name, bank, serial number &amp; deposit status</span>
             </div>
             <div class="form-row">
               <div class="field">
@@ -1840,7 +1855,7 @@
               </div>
               <div class="field">
                 <label for="chq-party">Party / Person Name</label>
-                <input type="text" id="chq-party" placeholder="Kar name cheque" required>
+                <input type="text" id="chq-party" placeholder="Party or person name" required>
               </div>
               <div class="field">
                 <label for="chq-bank">Bank Name</label>
@@ -1957,7 +1972,7 @@
           <form id="loan-form" class="form-card">
             <div class="card-head">
               <h3>Add Loan or Investment</h3>
-              <span class="hint">Kar theke koto taka, kon month-e niyechen &amp; monthly koto EMI</span>
+              <span class="hint">Record lender/investor, start month, principal &amp; monthly EMI schedule</span>
             </div>
             <div class="form-row">
               <div class="field">
@@ -2155,6 +2170,9 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Printable Daily Top Sheet Area -->
+  <section id="top-sheet-print-area" class="top-sheet-print-only" aria-hidden="true"></section>
+
   <!-- Category Suggestions -->
   <datalist id="income-categories">
     <option value="Sales">
@@ -2202,7 +2220,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=12"></script>
+  <script type="module" src="app.js?v=13"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
