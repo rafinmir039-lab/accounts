@@ -400,6 +400,18 @@ function refreshAllAccountPickers() {
     assetFilterCatSel.value = prevCat === "all" || cats.includes(prevCat) ? prevCat : "all";
   }
 
+  // Refresh Branch dropdowns in Expense & Quick Entry forms
+  ["exp-branch", "tx-branch"].forEach((selId) => {
+    const el = document.getElementById(selId);
+    if (!el) return;
+    const prevVal = el.value || "__general__";
+    el.innerHTML = [
+      `<option value="__general__">Head Office / General</option>`,
+      ...sortedBranches.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`)
+    ].join("");
+    el.value = prevVal === "__general__" || sortedBranches.some((b) => b.id === prevVal) ? prevVal : "__general__";
+  });
+
   const mfsSel = document.getElementById("mfs-tx-account");
   const wallets = getAccountsByGroup("mobile_bank");
   if (mfsSel) {
@@ -410,9 +422,16 @@ function refreshAllAccountPickers() {
 }
 
 async function deleteFirestoreDoc(docId, label = "entry") {
+  const isLinkedAssetExpense = state.txs.some(
+    (t) => t.id === docId && t.type === "expense" && String(t.category || "").trim().toLowerCase() === "asset"
+  );
+  const message = isLinkedAssetExpense
+    ? "This entry is linked between Expense and Branch Asset. Deleting it will remove both records. Continue?"
+    : `Are you sure you want to delete this ${label}? This cannot be undone.`;
+
   const ok = await confirmAction({
     title: "Delete Record",
-    message: `Are you sure you want to delete this ${label}? This cannot be undone.`,
+    message,
     okText: "Delete",
     okVariant: "danger"
   });
@@ -756,13 +775,30 @@ function processRecords(docs) {
     } else if (kind === "setting") {
       if (!state.settingDoc) state.settingDoc = item;
     } else {
-      state.txs.push({
+      const txItem = {
         ...item,
         channel: item.channel || "cash",
         module: item.module || (item.type === "income" ? "income" : "expense"),
         amount: Number(item.amount || 0),
         charge: Number(item.charge || 0)
-      });
+      };
+      state.txs.push(txItem);
+
+      if (txItem.type === "expense" && String(txItem.category || "").trim().toLowerCase() === "asset") {
+        state.assets.push({
+          id: txItem.id,
+          fromExpense: true,
+          branchId: txItem.branchId || "__general__",
+          branchName: txItem.branchName || "Head Office / General",
+          name: txItem.title,
+          category: "Asset (From Expense)",
+          qty: Number(txItem.assetQty || 1),
+          amount: txItem.amount,
+          note: txItem.note || "",
+          isoDate: txItem.isoDate,
+          sortMs: txItem.sortMs
+        });
+      }
     }
   }
 
@@ -1167,7 +1203,7 @@ function renderFilteredTxModule({ type, listId, searchId, channelFilterId, total
 
   const filtered = allOfType.filter((t) => {
     const matchesChannel = channelVal === "all" || t.channel === channelVal;
-    const hay = `${t.title} ${t.category} ${t.note || ""} ${t.accountName || ""}`.toLowerCase();
+    const hay = `${t.title} ${t.category} ${t.note || ""} ${t.accountName || ""} ${t.branchName || ""}`.toLowerCase();
     return matchesChannel && (!searchVal || hay.includes(searchVal));
   });
 
@@ -1184,11 +1220,14 @@ function renderFilteredTxModule({ type, listId, searchId, channelFilterId, total
     .map((t) => {
       const val = effectiveAmt(t);
       const feeHint = type === "expense" && t.charge > 0 ? ` (incl. fee ${formatMoney(t.charge)})` : "";
+      const branchMeta = t.branchName
+        ? `<span class="sub-cell">${String(t.category || "").trim().toLowerCase() === "asset" ? "Asset → " : "Branch: "}${escapeHtml(t.branchName)}</span>`
+        : "";
       return `
       <tr>
         <td>${escapeHtml(formatDisplayDate(t.isoDate))}</td>
         <td>${escapeHtml(t.title + feeHint)}</td>
-        <td>${escapeHtml(t.category || "-")}</td>
+        <td>${escapeHtml(t.category || "-")}${branchMeta}</td>
         <td>${channelBadgeHtml(t.channel, t.accountName)}</td>
         <td>${escapeHtml(t.note || "-")}</td>
         <td class="num">${formatMoney(val)}</td>
@@ -2198,6 +2237,9 @@ function renderAssetView() {
     .map((a) => {
       const meta = getAssetBranchMeta(a);
       const cat = (a.category || "-").trim();
+      const noteText = a.fromExpense
+        ? [a.note, "Recorded via Expense"].filter(Boolean).join(" • ")
+        : a.note || "-";
       return `
         <tr>
           <td>${escapeHtml(formatDisplayDate(a.isoDate))}</td>
@@ -2206,7 +2248,7 @@ function renderAssetView() {
           <td>${escapeHtml(cat)}</td>
           <td class="num">${escapeHtml(String(a.qty || 1))}</td>
           <td class="num"><strong>${formatMoney(a.amount)}</strong></td>
-          <td>${escapeHtml(a.note || "-")}</td>
+          <td>${escapeHtml(noteText)}</td>
           <td class="no-print"><button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(a.id)}" data-delete-label="asset">Delete</button></td>
         </tr>
       `;
@@ -2501,6 +2543,31 @@ async function saveTxDocument(payload) {
   });
 }
 
+function getSelectedBranchMeta(selectId) {
+  const bid = document.getElementById(selectId)?.value || "__general__";
+  const matched = bid !== "__general__" ? state.branches.find((b) => b.id === bid) : null;
+  return {
+    branchId: matched ? matched.id : "__general__",
+    branchName: matched ? matched.name : "Head Office / General"
+  };
+}
+
+function syncQuickTxAssetFields() {
+  const typeVal = document.getElementById("type")?.value;
+  const catVal = (document.getElementById("category")?.value || "").trim().toLowerCase();
+  const branchWrap = document.getElementById("tx-branch-wrap");
+  if (branchWrap) {
+    branchWrap.classList.toggle("hidden", !(typeVal === "expense" && catVal === "asset"));
+  }
+}
+
+function syncExpenseAssetFields() {
+  const catVal = (document.getElementById("exp-category")?.value || "").trim().toLowerCase();
+  const isAsset = catVal === "asset";
+  document.getElementById("exp-qty-wrap")?.classList.toggle("hidden", !isAsset);
+  document.getElementById("exp-asset-hint")?.classList.toggle("hidden", !isAsset);
+}
+
 // 1. Dashboard Quick Entry
 document.getElementById("tx-channel").addEventListener("change", () => {
   syncChannelAccountPicker("tx-channel", "tx-account-wrap", "tx-account");
@@ -2510,7 +2577,9 @@ document.getElementById("type").addEventListener("change", (e) => {
   if (catInput) {
     catInput.setAttribute("list", e.target.value === "expense" ? "expense-categories" : "income-categories");
   }
+  syncQuickTxAssetFields();
 });
+document.getElementById("category").addEventListener("input", syncQuickTxAssetFields);
 
 document.getElementById("transaction-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -2521,6 +2590,8 @@ document.getElementById("transaction-form").addEventListener("submit", async (e)
   const category = document.getElementById("category").value.trim();
   const isoDate = document.getElementById("tx-date").value || todayISO();
   const meta = getSelectedAccountMeta("tx-channel", "tx-account");
+  const isAssetExpense = type === "expense" && category.toLowerCase() === "asset";
+  const branchMeta = isAssetExpense ? getSelectedBranchMeta("tx-branch") : {};
 
   if (!title || !(amount > 0)) return;
   try {
@@ -2532,13 +2603,16 @@ document.getElementById("transaction-form").addEventListener("submit", async (e)
       charge: 0,
       category,
       ...meta,
+      ...branchMeta,
+      ...(isAssetExpense ? { assetQty: 1 } : {}),
       isoDate,
       date: formatDisplayDate(isoDate)
     });
     e.target.reset();
     document.getElementById("tx-date").value = todayISO();
     syncChannelAccountPicker("tx-channel", "tx-account-wrap", "tx-account");
-    showToast("Entry saved", "success");
+    syncQuickTxAssetFields();
+    showToast(isAssetExpense ? `Saved to Expense & ${branchMeta.branchName} Asset` : "Entry saved", "success");
   } catch (err) {
     showToast("Error saving entry: " + err.message, "error");
   }
@@ -2548,6 +2622,9 @@ document.getElementById("transaction-form").addEventListener("submit", async (e)
 document.getElementById("exp-channel").addEventListener("change", () => {
   syncChannelAccountPicker("exp-channel", "exp-account-wrap", "exp-account");
 });
+document.getElementById("exp-category").addEventListener("input", syncExpenseAssetFields);
+document.getElementById("exp-category").addEventListener("change", syncExpenseAssetFields);
+
 document.getElementById("expense-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!state.user) return;
@@ -2557,6 +2634,11 @@ document.getElementById("expense-form").addEventListener("submit", async (e) => 
   const isoDate = document.getElementById("exp-date").value || todayISO();
   const note = document.getElementById("exp-note").value.trim();
   const meta = getSelectedAccountMeta("exp-channel", "exp-account");
+  const isAsset = category.toLowerCase() === "asset";
+  const branchSelVal = document.getElementById("exp-branch")?.value || "__general__";
+  const shouldStoreBranch = isAsset || branchSelVal !== "__general__";
+  const branchMeta = shouldStoreBranch ? getSelectedBranchMeta("exp-branch") : {};
+  const assetQty = isAsset ? parseFloat(document.getElementById("exp-asset-qty")?.value) || 1 : 0;
 
   if (!title || !(amount > 0)) return;
   try {
@@ -2569,13 +2651,17 @@ document.getElementById("expense-form").addEventListener("submit", async (e) => 
       category,
       note,
       ...meta,
+      ...branchMeta,
+      ...(isAsset ? { assetQty } : {}),
       isoDate,
       date: formatDisplayDate(isoDate)
     });
     e.target.reset();
     document.getElementById("exp-date").value = todayISO();
+    document.getElementById("exp-asset-qty").value = "1";
     syncChannelAccountPicker("exp-channel", "exp-account-wrap", "exp-account");
-    showToast("Expense recorded", "success");
+    syncExpenseAssetFields();
+    showToast(isAsset ? `Expense recorded & added to ${branchMeta.branchName} Asset` : "Expense recorded", "success");
   } catch (err) {
     showToast("Error adding expense: " + err.message, "error");
   }
