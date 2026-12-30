@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Accounts App</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -294,6 +294,12 @@
                 <label for="tx-account">Select Account</label>
                 <select id="tx-account"></select>
               </div>
+              <div class="field hidden" id="tx-branch-wrap">
+                <label for="tx-branch">Asset Branch</label>
+                <select id="tx-branch">
+                  <option value="__general__">Head Office / General</option>
+                </select>
+              </div>
               <div class="field field-action">
                 <button type="submit" class="btn primary">Save Entry</button>
               </div>
@@ -379,6 +385,18 @@
                 <label for="exp-account">Select Account</label>
                 <select id="exp-account"></select>
               </div>
+              <div class="field">
+                <label for="exp-branch">Branch (For Asset / Branch Tracking)</label>
+                <select id="exp-branch">
+                  <option value="__general__">Head Office / General</option>
+                </select>
+              </div>
+              <div class="field hidden" id="exp-qty-wrap">
+                <label for="exp-asset-qty">Asset Qty</label>
+                <input type="number" id="exp-asset-qty" min="1" step="1" value="1">
+              </div>
+            </div>
+            <div class="form-row">
               <div class="field field-wide">
                 <label for="exp-note">Note (Optional)</label>
                 <input type="text" id="exp-note" placeholder="Voucher no, supplier, etc.">
@@ -387,6 +405,7 @@
                 <button type="submit" class="btn danger">Add Expense</button>
               </div>
             </div>
+            <p id="exp-asset-hint" class="hint hidden mt-12">Category "Asset" selected — this entry will automatically be added to the selected branch's Asset report.</p>
           </form>
 
           <div class="table-container">
@@ -1665,6 +1684,16 @@
     <option value="Marketing">
     <option value="Courier Charge">
     <option value="Maintenance">
+    <option value="Vehicle Maintenance">
+    <option value="Fuel Load">
+    <option value="Office Refreshment">
+    <option value="Interior Decoration">
+    <option value="Asset">
+    <option value="Payment">
+    <option value="Mam Personal EXP:">
+    <option value="Office Entertainment">
+    <option value="Carrying Charge">
+    <option value="Inventory Cost">
     <option value="Other">
   </datalist>
 
@@ -1681,7 +1710,7 @@
   </datalist>
 
   <!-- Firebase App Logic -->
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="app.js?v=10"></script>
   <script>
     (function () {
       var authErr = document.getElementById("auth-error");
