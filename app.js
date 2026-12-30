@@ -42,7 +42,7 @@ const VIEW_META = {
   expense: { title: "Expense", subtitle: "Track spending, bills & categories" },
   ledger: { title: "Ledger", subtitle: "Complete chronological statement with running balance" },
   income: { title: "Income", subtitle: "Record earnings, revenue & receipts" },
-  courier: { title: "Courier", subtitle: "Manage COD parcels, delivery charges & status" },
+  courier: { title: "Courier", subtitle: "Daily parcel quantity, sent amount & collection" },
   sale: { title: "Sale", subtitle: "Invoices, customer payments & dues" },
   report: { title: "Report", subtitle: "Profit & loss, category breakdown & export" },
   bank: { title: "Bank", subtitle: "Bank accounts, deposits, withdrawals & transfers" },
@@ -897,43 +897,52 @@ function buildFinancialSummary() {
   }
 
   for (const cour of state.couriers) {
-    if (cour.status === "delivered" && cour.includeInAccounts !== false) {
-      const cod = Number(cour.codAmount || 0);
-      const fee = Number(cour.deliveryCharge || 0);
-      if (cod > 0) {
-        totalIncome += cod;
-        creditChannel(cour.channel || "cash", cour.accountId, cod);
-        ledgerEntries.push({
-          id: cour.id,
-          isoDate: cour.isoDate,
-          sortMs: cour.sortMs,
-          title: `Courier COD: ${cour.customer} (${cour.service})`,
-          module: "courier",
-          category: "Courier COD",
-          channel: cour.channel || "cash",
-          accountName: cour.accountName,
-          credit: cod,
-          debit: 0,
-          note: cour.trackingId || ""
-        });
-      }
-      if (fee > 0) {
-        totalExpense += fee;
-        creditChannel(cour.channel || "cash", cour.accountId, -fee);
-        ledgerEntries.push({
-          id: `${cour.id}-fee`,
-          isoDate: cour.isoDate,
-          sortMs: cour.sortMs + 1,
-          title: `Delivery Charge: ${cour.customer} (${cour.service})`,
-          module: "courier",
-          category: "Courier Charge",
-          channel: cour.channel || "cash",
-          accountName: cour.accountName,
-          credit: 0,
-          debit: fee,
-          note: cour.trackingId || ""
-        });
-      }
+    if (cour.includeInAccounts === false) continue;
+    const isDaily = cour.entryMode === "daily";
+    const collected = isDaily
+      ? Number(cour.collectedAmount || 0)
+      : cour.status === "delivered"
+      ? Number(cour.codAmount || 0)
+      : 0;
+    const fee = isDaily || cour.status === "delivered" ? Number(cour.deliveryCharge || 0) : 0;
+
+    if (collected > 0) {
+      totalIncome += collected;
+      creditChannel(cour.channel || "cash", cour.accountId, collected);
+      ledgerEntries.push({
+        id: cour.id,
+        isoDate: cour.isoDate,
+        sortMs: cour.sortMs,
+        title: isDaily
+          ? `Courier Collection: ${cour.service || "Courier"}${cour.qty ? ` (${cour.qty} pcs)` : ""}`
+          : `Courier COD: ${cour.customer} (${cour.service})`,
+        module: "courier",
+        category: "Courier Collection",
+        channel: cour.channel || "cash",
+        accountName: cour.accountName,
+        credit: collected,
+        debit: 0,
+        note: isDaily ? cour.note || "" : cour.trackingId || ""
+      });
+    }
+    if (fee > 0) {
+      totalExpense += fee;
+      creditChannel(cour.channel || "cash", cour.accountId, -fee);
+      ledgerEntries.push({
+        id: `${cour.id}-fee`,
+        isoDate: cour.isoDate,
+        sortMs: cour.sortMs + 1,
+        title: isDaily
+          ? `Courier Charge: ${cour.service || "Courier"}`
+          : `Delivery Charge: ${cour.customer} (${cour.service})`,
+        module: "courier",
+        category: "Courier Charge",
+        channel: cour.channel || "cash",
+        accountName: cour.accountName,
+        credit: 0,
+        debit: fee,
+        note: isDaily ? cour.note || "" : cour.trackingId || ""
+      });
     }
   }
 
@@ -1016,14 +1025,36 @@ function renderAll() {
   renderSettingView();
 }
 
+function getCourierNormalized(c) {
+  const isDaily = c.entryMode === "daily";
+  const qty = isDaily ? Number(c.qty || 0) : 1;
+  const sentAmount = isDaily ? Number(c.sentAmount || 0) : Number(c.codAmount || 0);
+  const collectedAmount = isDaily
+    ? Number(c.collectedAmount || 0)
+    : c.status === "delivered"
+    ? Number(c.codAmount || 0)
+    : 0;
+  const deliveryCharge = Number(c.deliveryCharge || 0);
+  const noteText = isDaily
+    ? c.note || ""
+    : [c.customer, c.phone, c.trackingId, c.address].filter(Boolean).join(" • ");
+  return { isDaily, qty, sentAmount, collectedAmount, deliveryCharge, noteText };
+}
+
 function renderGlobalChrome(summary) {
   sidebarBrandName.textContent = state.settings.businessName || "My Accounts";
   topbarBalanceEl.textContent = formatMoney(summary.totalBalance);
 
-  const pendingCouriers = state.couriers.filter((c) => c.status === "pending" || c.status === "in_transit").length;
+  const servicePending = {};
+  for (const c of state.couriers) {
+    const norm = getCourierNormalized(c);
+    const svc = c.service || "Courier";
+    servicePending[svc] = (servicePending[svc] || 0) + norm.sentAmount - norm.collectedAmount - norm.deliveryCharge;
+  }
+  const activePendingCouriers = Object.values(servicePending).filter((v) => v > 0.005).length;
   const courBadge = document.getElementById("badge-courier");
-  courBadge.textContent = String(pendingCouriers);
-  courBadge.classList.toggle("hidden", pendingCouriers === 0);
+  courBadge.textContent = String(activePendingCouriers);
+  courBadge.classList.toggle("hidden", activePendingCouriers === 0);
 
   const dueSales = state.sales.filter((s) => Number(s.dueAmount || 0) > 0).length;
   const saleBadge = document.getElementById("badge-sale");
@@ -1033,6 +1064,7 @@ function renderGlobalChrome(summary) {
 
 function renderDashboard(summary) {
   const monthPrefix = todayISO().slice(0, 7);
+  const today = todayISO();
   let monthIncome = 0;
   let monthExpense = 0;
 
@@ -1044,7 +1076,13 @@ function renderDashboard(summary) {
   }
 
   const totalSalesVal = state.sales.reduce((sum, s) => sum + Number(s.totalAmount || 0), 0);
-  const pendingParcels = state.couriers.filter((c) => c.status === "pending" || c.status === "in_transit").length;
+  let todayCourierQty = 0;
+  let courierReceivable = 0;
+  for (const c of state.couriers) {
+    const norm = getCourierNormalized(c);
+    if (c.isoDate === today) todayCourierQty += norm.qty;
+    courierReceivable += norm.sentAmount - norm.collectedAmount - norm.deliveryCharge;
+  }
 
   document.getElementById("total-balance").textContent = formatMoney(summary.totalBalance);
   document.getElementById("total-income").textContent = formatMoney(summary.totalIncome);
@@ -1052,7 +1090,7 @@ function renderDashboard(summary) {
   document.getElementById("dash-income-note").textContent = `This month: ${formatMoney(monthIncome)}`;
   document.getElementById("dash-expense-note").textContent = `This month: ${formatMoney(monthExpense)}`;
   document.getElementById("dash-sales-total").textContent = formatMoney(totalSalesVal);
-  document.getElementById("dash-courier-note").textContent = `${pendingParcels} active courier parcel${pendingParcels === 1 ? "" : "s"}`;
+  document.getElementById("dash-courier-note").textContent = `Today: ${todayCourierQty} pcs • Pending: ${formatMoney(Math.max(0, courierReceivable))}`;
 
   document.getElementById("dash-cash-balance").textContent = formatMoney(summary.cashBalance);
   document.getElementById("dash-bank-balance").textContent = formatMoney(summary.totalBankBalance);
@@ -1245,71 +1283,162 @@ function renderLedgerView(summary) {
 }
 
 function renderCourierView() {
-  let pendingCod = 0;
-  let deliveredCod = 0;
+  const today = todayISO();
+  let totalSent = 0;
+  let totalQty = 0;
+  let totalCollected = 0;
   let totalCharge = 0;
+  let todaySent = 0;
+  let todayQty = 0;
+  let todayCollected = 0;
+
+  const serviceStats = {};
 
   for (const c of state.couriers) {
-    const cod = Number(c.codAmount || 0);
-    const fee = Number(c.deliveryCharge || 0);
-    totalCharge += fee;
-    if (c.status === "delivered") deliveredCod += cod;
-    else if (c.status === "pending" || c.status === "in_transit") pendingCod += cod;
+    const norm = getCourierNormalized(c);
+    totalSent += norm.sentAmount;
+    totalQty += norm.qty;
+    totalCollected += norm.collectedAmount;
+    totalCharge += norm.deliveryCharge;
+
+    if (c.isoDate === today) {
+      todaySent += norm.sentAmount;
+      todayQty += norm.qty;
+      todayCollected += norm.collectedAmount;
+    }
+
+    const svc = c.service || "Other";
+    if (!serviceStats[svc]) {
+      serviceStats[svc] = { service: svc, qty: 0, sent: 0, collected: 0, charge: 0, todaySent: 0, todayQty: 0, todayCollected: 0 };
+    }
+    const ss = serviceStats[svc];
+    ss.qty += norm.qty;
+    ss.sent += norm.sentAmount;
+    ss.collected += norm.collectedAmount;
+    ss.charge += norm.deliveryCharge;
+    if (c.isoDate === today) {
+      ss.todaySent += norm.sentAmount;
+      ss.todayQty += norm.qty;
+      ss.todayCollected += norm.collectedAmount;
+    }
   }
 
-  document.getElementById("cour-total-count").textContent = String(state.couriers.length);
-  document.getElementById("cour-pending-cod").textContent = formatMoney(pendingCod);
-  document.getElementById("cour-delivered-cod").textContent = formatMoney(deliveredCod);
-  document.getElementById("cour-total-charge").textContent = formatMoney(totalCharge);
+  const pendingReceivable = totalSent - totalCollected - totalCharge;
+
+  document.getElementById("cour-total-sent").textContent = formatMoney(totalSent);
+  document.getElementById("cour-today-sent-note").textContent = `Today: ${formatMoney(todaySent)}`;
+  document.getElementById("cour-total-qty").textContent = String(totalQty);
+  document.getElementById("cour-today-qty-note").textContent = `Today: ${todayQty} pcs`;
+  document.getElementById("cour-total-collected").textContent = formatMoney(totalCollected);
+  document.getElementById("cour-today-collected-note").textContent = `Today: ${formatMoney(todayCollected)}`;
+  document.getElementById("cour-pending-cod").textContent = formatMoney(pendingReceivable);
+  document.getElementById("cour-total-charge-note").textContent = `Charges: ${formatMoney(totalCharge)}`;
+
+  const serviceFilter = document.getElementById("cour-filter-service")?.value || "all";
+  const serviceGrid = document.getElementById("cour-service-grid");
+  const serviceList = Object.values(serviceStats);
+  if (serviceList.length === 0) {
+    serviceGrid.innerHTML = `<div class="card"><p class="hint">No courier entries yet. Add today's Steadfast or courier batch above.</p></div>`;
+  } else {
+    serviceGrid.innerHTML = serviceList
+      .map((ss) => {
+        const due = ss.sent - ss.collected - ss.charge;
+        const isSel = serviceFilter === ss.service;
+        return `
+          <div class="account-card branch-card ${isSel ? "selected" : ""}">
+            <div class="account-card-top">
+              <div>
+                <div class="account-card-title">${escapeHtml(ss.service)}</div>
+                <div class="account-card-sub">Total: ${ss.qty} pcs • Today: ${ss.todayQty} pcs</div>
+              </div>
+              <span class="badge ${due > 0.005 ? "pending" : "delivered"}">${due > 0.005 ? "Due" : "Clear"}</span>
+            </div>
+            <div class="supplier-stats-mini">
+              <div><span>Sent</span><strong>${formatMoney(ss.sent)}</strong></div>
+              <div><span>Collected</span><strong>${formatMoney(ss.collected)}</strong></div>
+              <div><span>Today Sent</span><strong>${formatMoney(ss.todaySent)}</strong></div>
+              <div><span>Today Coll.</span><strong>${formatMoney(ss.todayCollected)}</strong></div>
+            </div>
+            <div class="branch-stats-line">
+              <span>Pending Receivable</span>
+              <strong>${formatMoney(due)}</strong>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn soft-income btn-sm" data-cour-add-service="${escapeHtml(ss.service)}">+ Today Entry</button>
+              <button type="button" class="btn secondary btn-sm" data-cour-service-filter="${escapeHtml(ss.service)}">${isSel ? "Show All" : "Filter"}</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
 
   const search = (document.getElementById("cour-search")?.value || "").trim().toLowerCase();
-  const statusFilter = document.getElementById("cour-filter-status")?.value || "all";
+  const fromDate = document.getElementById("cour-from")?.value || "";
+  const toDate = document.getElementById("cour-to")?.value || "";
 
   const filtered = state.couriers.filter((c) => {
-    if (statusFilter !== "all" && c.status !== statusFilter) return false;
+    if (serviceFilter !== "all" && (c.service || "Other") !== serviceFilter) return false;
+    if (fromDate && c.isoDate < fromDate) return false;
+    if (toDate && c.isoDate > toDate) return false;
     if (search) {
-      const hay = `${c.customer} ${c.phone} ${c.service} ${c.trackingId || ""} ${c.address || ""}`.toLowerCase();
+      const norm = getCourierNormalized(c);
+      const hay = `${c.service} ${norm.noteText} ${c.accountName || ""}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
   });
 
   const tbody = document.getElementById("courier-list");
+  const tfoot = document.getElementById("cour-table-foot");
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No courier bookings found.</td></tr>`;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No courier entries found for selected filters.</td></tr>`;
+    tfoot.innerHTML = "";
     return;
   }
 
+  let fQty = 0;
+  let fSent = 0;
+  let fCollected = 0;
+  let fCharge = 0;
+
   tbody.innerHTML = filtered
-    .map(
-      (c) => `
+    .map((c) => {
+      const norm = getCourierNormalized(c);
+      fQty += norm.qty;
+      fSent += norm.sentAmount;
+      fCollected += norm.collectedAmount;
+      fCharge += norm.deliveryCharge;
+      return `
       <tr>
         <td>${escapeHtml(formatDisplayDate(c.isoDate))}</td>
+        <td><strong>${escapeHtml(c.service || "Courier")}</strong></td>
+        <td class="num">${norm.qty}</td>
+        <td class="num">${formatMoney(norm.sentAmount)}</td>
+        <td class="num"><strong>${formatMoney(norm.collectedAmount)}</strong></td>
+        <td class="num">${norm.deliveryCharge > 0 ? formatMoney(norm.deliveryCharge) : "-"}</td>
         <td>
-          <strong>${escapeHtml(c.customer)}</strong>
-          <span class="sub-cell">${escapeHtml(c.phone || "")}${c.address ? " • " + escapeHtml(c.address) : ""}</span>
+          ${channelBadgeHtml(c.channel || "cash", c.accountName)}
+          ${norm.noteText ? `<span class="sub-cell">${escapeHtml(norm.noteText)}</span>` : ""}
         </td>
         <td>
-          <strong>${escapeHtml(c.service)}</strong>
-          <span class="sub-cell">${escapeHtml(c.trackingId || "No tracking ID")} • ${escapeHtml(channelLabel(c.channel, c.accountName))}</span>
-        </td>
-        <td class="num">${formatMoney(c.codAmount)}</td>
-        <td class="num">${formatMoney(c.deliveryCharge)}</td>
-        <td>
-          <select class="inline-status-select" data-courier-status-id="${escapeHtml(c.id)}" aria-label="Courier status">
-            <option value="pending" ${c.status === "pending" ? "selected" : ""}>Pending</option>
-            <option value="in_transit" ${c.status === "in_transit" ? "selected" : ""}>In Transit</option>
-            <option value="delivered" ${c.status === "delivered" ? "selected" : ""}>Delivered</option>
-            <option value="returned" ${c.status === "returned" ? "selected" : ""}>Returned</option>
-          </select>
-        </td>
-        <td>
-          <button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(c.id)}" data-delete-label="courier parcel">Delete</button>
+          <button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(c.id)}" data-delete-label="courier entry">Delete</button>
         </td>
       </tr>
-    `
-    )
+    `;
+    })
     .join("");
+
+  tfoot.innerHTML = `
+    <tr class="total-row">
+      <td colspan="2">Total (${filtered.length} entr${filtered.length === 1 ? "y" : "ies"})</td>
+      <td class="num">${fQty}</td>
+      <td class="num">${formatMoney(fSent)}</td>
+      <td class="num">${formatMoney(fCollected)}</td>
+      <td class="num">${formatMoney(fCharge)}</td>
+      <td colspan="2"></td>
+    </tr>
+  `;
 }
 
 function renderSaleView() {
@@ -1539,9 +1668,10 @@ function renderAccountModule({
     if (s.channel === group && Number(s.paidAmount || 0) > 0) totalIn += Number(s.paidAmount || 0);
   }
   for (const c of state.couriers) {
-    if (c.status === "delivered" && c.includeInAccounts !== false && c.channel === group) {
-      totalIn += Number(c.codAmount || 0);
-      totalOut += Number(c.deliveryCharge || 0);
+    if (c.includeInAccounts !== false && c.channel === group) {
+      const norm = getCourierNormalized(c);
+      if (norm.collectedAmount > 0) totalIn += norm.collectedAmount;
+      if (norm.deliveryCharge > 0 && (norm.isDaily || c.status === "delivered")) totalOut += norm.deliveryCharge;
     }
   }
   for (const st of state.supplierTxs) {
@@ -1626,23 +1756,26 @@ function renderAccountModule({
     }
   }
   for (const c of state.couriers) {
-    if (c.status === "delivered" && c.includeInAccounts !== false && c.channel === group) {
-      channelRows.push({
-        id: c.id,
-        isoDate: c.isoDate,
-        sortMs: c.sortMs,
-        accountId: c.accountId || "",
-        accDisplay: c.accountName || formatModuleLabel(group),
-        branchId: "",
-        branchName: "",
-        title: `Courier COD: ${c.customer} (${c.service})`,
-        isIn: true,
-        badgeCls: "income",
-        label: "COURIER COD",
-        amount: Number(c.codAmount || 0),
-        charge: Number(c.deliveryCharge || 0),
-        deletable: false
-      });
+    if (c.includeInAccounts !== false && c.channel === group) {
+      const norm = getCourierNormalized(c);
+      if (norm.collectedAmount > 0) {
+        channelRows.push({
+          id: c.id,
+          isoDate: c.isoDate,
+          sortMs: c.sortMs,
+          accountId: c.accountId || "",
+          accDisplay: c.accountName || formatModuleLabel(group),
+          branchId: "",
+          branchName: "",
+          title: norm.isDaily ? `Courier Collected: ${c.service}` : `Courier COD: ${c.customer} (${c.service})`,
+          isIn: true,
+          badgeCls: "income",
+          label: "COURIER IN",
+          amount: norm.collectedAmount,
+          charge: norm.deliveryCharge,
+          deletable: false
+        });
+      }
     }
   }
   for (const st of state.supplierTxs) {
@@ -2454,54 +2587,86 @@ document.getElementById("income-form").addEventListener("submit", async (e) => {
   }
 });
 
-// 4. Courier Form
+// 4. Courier Daily Entry Form
 document.getElementById("cour-channel").addEventListener("change", () => {
   syncChannelAccountPicker("cour-channel", "cour-account-wrap", "cour-account");
 });
 document.getElementById("courier-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!state.user) return;
-  const customer = document.getElementById("cour-customer").value.trim();
-  const phone = document.getElementById("cour-phone").value.trim();
   const service = document.getElementById("cour-service").value;
-  const trackingId = document.getElementById("cour-tracking").value.trim();
-  const codAmount = parseFloat(document.getElementById("cour-cod").value) || 0;
-  const deliveryCharge = parseFloat(document.getElementById("cour-charge").value) || 0;
-  const status = document.getElementById("cour-status").value;
   const isoDate = document.getElementById("cour-date").value || todayISO();
-  const address = document.getElementById("cour-address").value.trim();
+  const qty = parseFloat(document.getElementById("cour-qty").value) || 0;
+  const sentAmount = parseFloat(document.getElementById("cour-sent").value) || 0;
+  const collectedAmount = parseFloat(document.getElementById("cour-collected").value) || 0;
+  const deliveryCharge = parseFloat(document.getElementById("cour-charge").value) || 0;
+  const note = document.getElementById("cour-note").value.trim();
   const includeInAccounts = document.getElementById("cour-sync").checked;
   const meta = getSelectedAccountMeta("cour-channel", "cour-account");
 
-  if (!customer) return;
+  if (qty <= 0 && sentAmount <= 0 && collectedAmount <= 0) {
+    showToast("Enter parcel quantity, sent amount, or collected amount", "error");
+    return;
+  }
+
   try {
     await addDoc(collection(db, "transactions"), {
       uid: state.user.uid,
       recordType: "courier",
+      entryMode: "daily",
       module: "courier",
-      customer,
-      phone,
       service,
-      trackingId,
-      codAmount,
+      qty,
+      sentAmount,
+      collectedAmount,
       deliveryCharge,
-      status,
       includeInAccounts,
-      address,
+      note,
       ...meta,
       isoDate,
       date: formatDisplayDate(isoDate),
       createdAt: serverTimestamp()
     });
-    e.target.reset();
-    document.getElementById("cour-date").value = todayISO();
+    document.getElementById("cour-qty").value = "0";
+    document.getElementById("cour-sent").value = "0";
+    document.getElementById("cour-collected").value = "0";
     document.getElementById("cour-charge").value = "0";
+    document.getElementById("cour-note").value = "";
+    document.getElementById("cour-date").value = todayISO();
     document.getElementById("cour-sync").checked = true;
     syncChannelAccountPicker("cour-channel", "cour-account-wrap", "cour-account");
-    showToast("Courier parcel saved", "success");
+    showToast("Courier daily entry saved", "success");
   } catch (err) {
     showToast("Error saving courier: " + err.message, "error");
   }
+});
+
+document.getElementById("cour-reset-btn").addEventListener("click", () => {
+  document.getElementById("cour-search").value = "";
+  document.getElementById("cour-filter-service").value = "all";
+  document.getElementById("cour-from").value = "";
+  document.getElementById("cour-to").value = "";
+  renderCourierView();
+});
+
+document.getElementById("cour-export-btn").addEventListener("click", () => {
+  const headers = ["Date", "Courier", "Quantity", "Parcel Sent", "Collected", "Charge", "Channel", "Note"];
+  const rows = state.couriers.map((c) => {
+    const norm = getCourierNormalized(c);
+    return [
+      c.isoDate,
+      c.service || "Courier",
+      String(norm.qty),
+      norm.sentAmount.toFixed(2),
+      norm.collectedAmount.toFixed(2),
+      norm.deliveryCharge.toFixed(2),
+      channelLabel(c.channel || "cash", c.accountName),
+      norm.noteText
+    ];
+  });
+  const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n");
+  downloadBlob(csv, `courier-report-${todayISO()}.csv`, "text/csv;charset=utf-8;");
 });
 
 // 5. Sale Form & Live Preview
@@ -3156,7 +3321,9 @@ document.getElementById("asset-export-btn").addEventListener("click", () => {
   "asset-filter-category",
   "asset-search",
   "cour-search",
-  "cour-filter-status",
+  "cour-filter-service",
+  "cour-from",
+  "cour-to",
   "sale-search",
   "sale-filter-status",
   "rep-period",
@@ -3224,6 +3391,28 @@ document.getElementById("main-content").addEventListener("click", async (e) => {
       sel.value = targetId === "all" ? "all" : sel.value === targetId ? "all" : targetId;
       renderAssetView();
       document.getElementById("asset-report-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return;
+  }
+
+  const courAddBtn = e.target.closest("[data-cour-add-service]");
+  if (courAddBtn) {
+    const svcSel = document.getElementById("cour-service");
+    if (svcSel) svcSel.value = courAddBtn.dataset.courAddService;
+    document.getElementById("courier-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const qtyEl = document.getElementById("cour-qty");
+    if (qtyEl) setTimeout(() => qtyEl.focus(), 120);
+    return;
+  }
+
+  const courFilterBtn = e.target.closest("[data-cour-service-filter]");
+  if (courFilterBtn) {
+    const sel = document.getElementById("cour-filter-service");
+    if (sel) {
+      const targetSvc = courFilterBtn.dataset.courServiceFilter;
+      sel.value = sel.value === targetSvc ? "all" : targetSvc;
+      renderCourierView();
+      document.getElementById("courier-table-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     return;
   }
