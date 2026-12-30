@@ -48,6 +48,8 @@ const VIEW_META = {
   bank: { title: "Bank", subtitle: "Bank accounts, deposits, withdrawals & transfers" },
   "mobile-bank": { title: "Mobile Bank", subtitle: "bKash, Nagad, Rocket & MFS wallets" },
   asset: { title: "Asset", subtitle: "Branch-wise assets & combined valuation report" },
+  cheque: { title: "Cheque List", subtitle: "Track party cheques, serials & deposit status" },
+  loan: { title: "Loan & Investment", subtitle: "Loans, investments & monthly EMI schedule" },
   setting: { title: "Setting", subtitle: "Business profile, security & backups" }
 };
 
@@ -65,6 +67,8 @@ const state = {
   supplierTxs: [],
   branches: [],
   assets: [],
+  cheques: [],
+  loans: [],
   accounts: [],
   settingDoc: null,
   settings: {
@@ -166,6 +170,34 @@ function formatDisplayDate(iso) {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function addMonthsClamp(iso, monthsToAdd) {
+  const parts = String(iso || todayISO()).split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return todayISO();
+  const [y, m, d] = parts;
+  const totalMonths = y * 12 + (m - 1) + monthsToAdd;
+  const targetY = Math.floor(totalMonths / 12);
+  const targetM = (totalMonths % 12) + 1;
+  const maxDay = new Date(Date.UTC(targetY, targetM, 0)).getUTCDate();
+  const clampedD = Math.min(d, maxDay);
+  return `${targetY}-${String(targetM).padStart(2, "0")}-${String(clampedD).padStart(2, "0")}`;
+}
+
+function diffDaysISO(targetIso, fromIso) {
+  const a = String(targetIso || "").split("-").map(Number);
+  const b = String(fromIso || "").split("-").map(Number);
+  if (a.length !== 3 || b.length !== 3) return 0;
+  const utcA = Date.UTC(a[0], a[1] - 1, a[2]);
+  const utcB = Date.UTC(b[0], b[1] - 1, b[2]);
+  return Math.round((utcA - utcB) / 86400000);
+}
+
+function formatMonthYear(iso) {
+  const parts = String(iso || "").split("-").map(Number);
+  if (parts.length !== 3) return iso || "";
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${names[(parts[1] - 1) % 12] || ""} ${parts[0]}`;
+}
+
 function formatMoney(amount) {
   const num = Number(amount || 0);
   const sign = num < 0 ? "-" : "";
@@ -208,10 +240,26 @@ function confirmAction({ title, message, okText = "Confirm", okVariant = "danger
 
 function setDefaultDates() {
   const today = todayISO();
-  ["tx-date", "exp-date", "inc-date", "cour-date", "sale-date", "bank-tx-date", "mfs-tx-date", "sup-tx-date", "asset-date"].forEach((id) => {
+  [
+    "tx-date",
+    "exp-date",
+    "inc-date",
+    "cour-date",
+    "sale-date",
+    "bank-tx-date",
+    "mfs-tx-date",
+    "sup-tx-date",
+    "asset-date",
+    "chq-date",
+    "loan-start-date"
+  ].forEach((id) => {
     const el = document.getElementById(id);
     if (el && !el.value) el.value = today;
   });
+  const loanEmiEl = document.getElementById("loan-emi-date");
+  if (loanEmiEl && !loanEmiEl.value) {
+    loanEmiEl.value = addMonthsClamp(today, 1);
+  }
 }
 
 function channelLabel(channel, accountName) {
@@ -232,6 +280,8 @@ function formatModuleLabel(mod) {
     sale: "Sale",
     courier: "Courier",
     supplier: "Supplier Payment",
+    cheque: "Cheque",
+    loan: "Loan & EMI",
     bank: "Bank",
     mobile_bank: "Mobile Bank"
   };
@@ -418,6 +468,29 @@ function refreshAllAccountPickers() {
     mfsSel.innerHTML = wallets.length
       ? wallets.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(formatAccountOptionText(a))}</option>`).join("")
       : `<option value="">Add a mobile wallet first</option>`;
+  }
+
+  // Cheque Bank Account optional sync dropdown
+  const chqBankAccSel = document.getElementById("chq-bank-account");
+  if (chqBankAccSel) {
+    const prevChqBank = chqBankAccSel.value || "";
+    chqBankAccSel.innerHTML = [
+      `<option value="">Track Only (Manual)</option>`,
+      ...banks.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(formatAccountOptionText(a))}</option>`)
+    ].join("");
+    chqBankAccSel.value = prevChqBank === "" || banks.some((a) => a.id === prevChqBank) ? prevChqBank : "";
+  }
+
+  // Loan & Investment sync account picker + loan filter dropdown
+  syncChannelAccountPicker("loan-channel", "loan-account-wrap", "loan-account");
+  const loanFilterSel = document.getElementById("loan-filter-loan");
+  if (loanFilterSel) {
+    const prevLoanFilter = loanFilterSel.value || "all";
+    loanFilterSel.innerHTML = [
+      `<option value="all">All Loans &amp; Investments</option>`,
+      ...state.loans.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.party)} (${formatMoney(l.principal)})</option>`)
+    ].join("");
+    loanFilterSel.value = prevLoanFilter === "all" || state.loans.some((l) => l.id === prevLoanFilter) ? prevLoanFilter : "all";
   }
 }
 
@@ -752,6 +825,8 @@ onAuthStateChanged(auth, (user) => {
     state.supplierTxs = [];
     state.branches = [];
     state.assets = [];
+    state.cheques = [];
+    state.loans = [];
     state.accounts = [];
     state.settingDoc = null;
     state.settings = {
@@ -825,6 +900,8 @@ function processRecords(docs) {
   state.supplierTxs = [];
   state.branches = [];
   state.assets = [];
+  state.cheques = [];
+  state.loans = [];
   state.accounts = [];
   state.settingDoc = null;
 
@@ -844,6 +921,10 @@ function processRecords(docs) {
       state.branches.push(item);
     } else if (kind === "asset") {
       state.assets.push(item);
+    } else if (kind === "cheque") {
+      state.cheques.push(item);
+    } else if (kind === "loan") {
+      state.loans.push(item);
     } else if (kind === "setting") {
       if (!state.settingDoc) state.settingDoc = item;
     } else {
@@ -1075,6 +1156,128 @@ function buildFinancialSummary() {
     }
   }
 
+  for (const chq of state.cheques) {
+    if (chq.status === "deposited" && chq.bankAccountId && Number(chq.amount || 0) > 0) {
+      const amt = Number(chq.amount || 0);
+      const isRec = chq.direction !== "issued";
+      const effDate = chq.depositDate || chq.isoDate;
+      if (isRec) {
+        totalIncome += amt;
+        creditChannel("bank", chq.bankAccountId, amt);
+        ledgerEntries.push({
+          id: chq.id,
+          isoDate: effDate,
+          sortMs: chq.sortMs,
+          title: `Cheque Deposited: ${chq.party} (${chq.bankName} #${chq.serial})`,
+          module: "cheque",
+          category: "Cheque Cleared",
+          channel: "bank",
+          accountName: chq.bankAccountName || chq.bankName,
+          credit: amt,
+          debit: 0,
+          note: chq.note || ""
+        });
+      } else {
+        totalExpense += amt;
+        creditChannel("bank", chq.bankAccountId, -amt);
+        ledgerEntries.push({
+          id: chq.id,
+          isoDate: effDate,
+          sortMs: chq.sortMs,
+          title: `Issued Cheque Cleared: ${chq.party} (${chq.bankName} #${chq.serial})`,
+          module: "cheque",
+          category: "Cheque Paid",
+          channel: "bank",
+          accountName: chq.bankAccountName || chq.bankName,
+          credit: 0,
+          debit: amt,
+          note: chq.note || ""
+        });
+      }
+    }
+  }
+
+  for (const loan of state.loans) {
+    if (loan.channel && loan.channel !== "none") {
+      const principal = Number(loan.principal || 0);
+      const emiAmt = Number(loan.emiAmount || 0);
+      const isGiven = loan.loanType === "loan_given";
+      if (principal > 0) {
+        if (isGiven) {
+          totalExpense += principal;
+          creditChannel(loan.channel, loan.accountId, -principal);
+          ledgerEntries.push({
+            id: `${loan.id}-prin`,
+            isoDate: loan.startDate || loan.isoDate,
+            sortMs: loan.sortMs,
+            title: `Loan / Investment Given: ${loan.party}`,
+            module: "loan",
+            category: "Loan Given",
+            channel: loan.channel,
+            accountName: loan.accountName,
+            credit: 0,
+            debit: principal,
+            note: loan.note || ""
+          });
+        } else {
+          totalIncome += principal;
+          creditChannel(loan.channel, loan.accountId, principal);
+          ledgerEntries.push({
+            id: `${loan.id}-prin`,
+            isoDate: loan.startDate || loan.isoDate,
+            sortMs: loan.sortMs,
+            title: `${loan.loanType === "investment_received" ? "Investment" : "Loan"} Received: ${loan.party}`,
+            module: "loan",
+            category: "Loan Principal",
+            channel: loan.channel,
+            accountName: loan.accountName,
+            credit: principal,
+            debit: 0,
+            note: loan.note || ""
+          });
+        }
+      }
+      const paidMap = loan.paidMonths && typeof loan.paidMonths === "object" ? loan.paidMonths : {};
+      Object.entries(paidMap).forEach(([instIdx, paidDate]) => {
+        if (!paidDate || !(emiAmt > 0)) return;
+        const idxNum = Number(instIdx);
+        if (isGiven) {
+          totalIncome += emiAmt;
+          creditChannel(loan.channel, loan.accountId, emiAmt);
+          ledgerEntries.push({
+            id: `${loan.id}-emi-${idxNum}`,
+            isoDate: paidDate,
+            sortMs: loan.sortMs + idxNum,
+            title: `EMI Received (#${idxNum}): ${loan.party}`,
+            module: "loan",
+            category: "EMI Collection",
+            channel: loan.channel,
+            accountName: loan.accountName,
+            credit: emiAmt,
+            debit: 0,
+            note: ""
+          });
+        } else {
+          totalExpense += emiAmt;
+          creditChannel(loan.channel, loan.accountId, -emiAmt);
+          ledgerEntries.push({
+            id: `${loan.id}-emi-${idxNum}`,
+            isoDate: paidDate,
+            sortMs: loan.sortMs + idxNum,
+            title: `EMI Paid (#${idxNum}): ${loan.party}`,
+            module: "loan",
+            category: "Loan EMI",
+            channel: loan.channel,
+            accountName: loan.accountName,
+            credit: 0,
+            debit: emiAmt,
+            note: ""
+          });
+        }
+      });
+    }
+  }
+
   let totalOpeningBalance = 0;
   let totalBankBalance = unlinkedBankBalance;
   let totalMfsBalance = unlinkedMfsBalance;
@@ -1130,6 +1333,8 @@ function renderAll() {
   renderBankView(summary);
   renderMobileBankView(summary);
   renderAssetView();
+  renderChequeView();
+  renderLoanView();
   renderSettingView();
 }
 
@@ -1171,6 +1376,28 @@ function renderGlobalChrome(summary) {
   const saleBadge = document.getElementById("badge-sale");
   saleBadge.textContent = String(dueSales);
   saleBadge.classList.toggle("hidden", dueSales === 0);
+
+  const inHandCheques = state.cheques.filter((c) => (c.status || "in_hand") === "in_hand").length;
+  const chqBadge = document.getElementById("badge-cheque");
+  chqBadge.textContent = String(inHandCheques);
+  chqBadge.classList.toggle("hidden", inHandCheques === 0);
+
+  const today = todayISO();
+  let dueOrOverdueEmis = 0;
+  for (const loan of state.loans) {
+    const months = Number(loan.months || 1);
+    const paidMap = loan.paidMonths && typeof loan.paidMonths === "object" ? loan.paidMonths : {};
+    const firstEmi = loan.firstEmiDate || addMonthsClamp(loan.startDate || loan.isoDate, 1);
+    for (let i = 1; i <= months; i++) {
+      if (!paidMap[String(i)]) {
+        const dueDate = addMonthsClamp(firstEmi, i - 1);
+        if (dueDate <= today) dueOrOverdueEmis += 1;
+      }
+    }
+  }
+  const loanBadge = document.getElementById("badge-loan");
+  loanBadge.textContent = String(dueOrOverdueEmis);
+  loanBadge.classList.toggle("hidden", dueOrOverdueEmis === 0);
 }
 
 function computeTodayClosingStats(summary) {
@@ -1793,7 +2020,7 @@ function renderReportView(summary) {
   let periodExpense = 0;
   const incomeCats = {};
   const expenseCats = {};
-  const moduleNet = { income: 0, expense: 0, sale: 0, courier: 0, supplier: 0, bank: 0, mobile_bank: 0 };
+  const moduleNet = { income: 0, expense: 0, sale: 0, courier: 0, supplier: 0, cheque: 0, loan: 0, bank: 0, mobile_bank: 0 };
   const channelFlow = { cash: 0, bank: 0, mobile_bank: 0 };
 
   for (const e of entries) {
@@ -1828,6 +2055,7 @@ function renderReportView(summary) {
     <div><span>Sales Collected</span><strong>${formatMoney(moduleNet.sale)}</strong></div>
     <div><span>Courier Net (COD - Fee)</span><strong>${formatMoney(moduleNet.courier)}</strong></div>
     <div><span>Supplier Payments</span><strong>${formatMoney(moduleNet.supplier)}</strong></div>
+    <div><span>Cheques / Loans (Synced)</span><strong>${formatMoney(moduleNet.cheque + moduleNet.loan)}</strong></div>
     <div><span>Bank / MFS Charges &amp; Net</span><strong>${formatMoney(moduleNet.bank + moduleNet.mobile_bank)}</strong></div>
   `;
 
@@ -1972,6 +2200,29 @@ function renderAccountModule({
       totalOut += Number(st.amount || 0);
     }
   }
+  if (group === "bank") {
+    for (const chq of state.cheques) {
+      if (chq.status === "deposited" && chq.bankAccountId && Number(chq.amount || 0) > 0) {
+        if (chq.direction === "issued") totalOut += Number(chq.amount || 0);
+        else totalIn += Number(chq.amount || 0);
+      }
+    }
+  }
+  for (const loan of state.loans) {
+    if (loan.channel === group) {
+      const prin = Number(loan.principal || 0);
+      const emiAmt = Number(loan.emiAmount || 0);
+      const isGiven = loan.loanType === "loan_given";
+      const paidCnt = Object.values(loan.paidMonths || {}).filter(Boolean).length;
+      if (isGiven) {
+        totalOut += prin;
+        totalIn += paidCnt * emiAmt;
+      } else {
+        totalIn += prin;
+        totalOut += paidCnt * emiAmt;
+      }
+    }
+  }
 
   document.getElementById(totalBalId).textContent = formatMoney(totalBalanceVal);
   document.getElementById(inId).textContent = formatMoney(totalIn);
@@ -2088,6 +2339,73 @@ function renderAccountModule({
         amount: Number(st.amount || 0),
         charge: 0,
         deletable: false
+      });
+    }
+  }
+  if (group === "bank") {
+    for (const chq of state.cheques) {
+      if (chq.status === "deposited" && chq.bankAccountId && Number(chq.amount || 0) > 0) {
+        const isRec = chq.direction !== "issued";
+        channelRows.push({
+          id: chq.id,
+          isoDate: chq.depositDate || chq.isoDate,
+          sortMs: chq.sortMs,
+          accountId: chq.bankAccountId,
+          accDisplay: chq.bankAccountName || chq.bankName,
+          branchId: "",
+          branchName: "",
+          title: `${isRec ? "Cheque Deposited" : "Issued Cheque Cleared"}: ${chq.party} (#${chq.serial})`,
+          isIn: isRec,
+          badgeCls: isRec ? "income" : "expense",
+          label: isRec ? "CHEQUE IN" : "CHEQUE OUT",
+          amount: Number(chq.amount || 0),
+          charge: 0,
+          deletable: false
+        });
+      }
+    }
+  }
+  for (const loan of state.loans) {
+    if (loan.channel === group) {
+      const prin = Number(loan.principal || 0);
+      const emiAmt = Number(loan.emiAmount || 0);
+      const isGiven = loan.loanType === "loan_given";
+      if (prin > 0) {
+        channelRows.push({
+          id: `${loan.id}-prin`,
+          isoDate: loan.startDate || loan.isoDate,
+          sortMs: loan.sortMs,
+          accountId: loan.accountId || "",
+          accDisplay: loan.accountName || formatModuleLabel(group),
+          branchId: "",
+          branchName: "",
+          title: `${isGiven ? "Loan Given" : "Loan/Inv Received"}: ${loan.party}`,
+          isIn: !isGiven,
+          badgeCls: isGiven ? "expense" : "income",
+          label: isGiven ? "LOAN OUT" : "LOAN IN",
+          amount: prin,
+          charge: 0,
+          deletable: false
+        });
+      }
+      Object.entries(loan.paidMonths || {}).forEach(([idx, paidDate]) => {
+        if (!paidDate || !(emiAmt > 0)) return;
+        channelRows.push({
+          id: `${loan.id}-emi-${idx}`,
+          isoDate: paidDate,
+          sortMs: loan.sortMs + Number(idx),
+          accountId: loan.accountId || "",
+          accDisplay: loan.accountName || formatModuleLabel(group),
+          branchId: "",
+          branchName: "",
+          title: `EMI #${idx}: ${loan.party}`,
+          isIn: isGiven,
+          badgeCls: isGiven ? "income" : "expense",
+          label: isGiven ? "EMI IN" : "EMI PAID",
+          amount: emiAmt,
+          charge: 0,
+          deletable: false
+        });
       });
     }
   }
@@ -2483,6 +2801,367 @@ function renderAssetView() {
       <td colspan="4">Total (${escapeHtml(selectedScopeLabel)})</td>
       <td class="num">${filteredUnits}</td>
       <td class="num">${formatMoney(filteredTotal)}</td>
+      <td colspan="2"></td>
+    </tr>
+  `;
+}
+
+// ---------- Cheque List & Loan / EMI Schedule ----------
+
+function renderChequeView() {
+  let inHandAmt = 0;
+  let inHandCount = 0;
+  let depositedAmt = 0;
+  let depositedCount = 0;
+  let bouncedAmt = 0;
+  let bouncedCount = 0;
+  let totalAmt = 0;
+
+  for (const c of state.cheques) {
+    const amt = Number(c.amount || 0);
+    const st = c.status || "in_hand";
+    totalAmt += amt;
+    if (st === "deposited") {
+      depositedAmt += amt;
+      depositedCount += 1;
+    } else if (st === "bounced" || st === "cancelled") {
+      bouncedAmt += amt;
+      bouncedCount += 1;
+    } else {
+      inHandAmt += amt;
+      inHandCount += 1;
+    }
+  }
+
+  document.getElementById("chq-kpi-total").textContent = String(state.cheques.length);
+  document.getElementById("chq-kpi-total-amt").textContent = formatMoney(totalAmt);
+  document.getElementById("chq-kpi-inhand-amt").textContent = formatMoney(inHandAmt);
+  document.getElementById("chq-kpi-inhand-count").textContent = `${inHandCount} cheque${inHandCount === 1 ? "" : "s"} pending deposit`;
+  document.getElementById("chq-kpi-deposited-amt").textContent = formatMoney(depositedAmt);
+  document.getElementById("chq-kpi-deposited-count").textContent = `${depositedCount} cheque${depositedCount === 1 ? "" : "s"} cleared`;
+  document.getElementById("chq-kpi-bounced-amt").textContent = formatMoney(bouncedAmt);
+  document.getElementById("chq-kpi-bounced-count").textContent = `${bouncedCount} cheque${bouncedCount === 1 ? "" : "s"}`;
+
+  const search = (document.getElementById("chq-search")?.value || "").trim().toLowerCase();
+  const statusFilter = document.getElementById("chq-filter-status")?.value || "all";
+  const dirFilter = document.getElementById("chq-filter-direction")?.value || "all";
+
+  const filtered = state.cheques.filter((c) => {
+    const st = c.status || "in_hand";
+    const dir = c.direction || "received";
+    if (statusFilter !== "all" && st !== statusFilter) return false;
+    if (dirFilter !== "all" && dir !== dirFilter) return false;
+    if (search) {
+      const hay = `${c.party} ${c.bankName} ${c.serial} ${c.note || ""} ${c.bankAccountName || ""}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById("cheque-list");
+  const tfoot = document.getElementById("chq-table-foot");
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No cheques found. Add a cheque entry above!</td></tr>`;
+    tfoot.innerHTML = "";
+    return;
+  }
+
+  let filteredSum = 0;
+  tbody.innerHTML = filtered
+    .map((c) => {
+      const st = c.status || "in_hand";
+      const dir = c.direction || "received";
+      const amt = Number(c.amount || 0);
+      filteredSum += amt;
+      const dirLabel = dir === "issued" ? "Issued (Paid)" : "Received";
+      const depositNote = c.depositDate ? `Deposit: ${formatDisplayDate(c.depositDate)}` : "";
+      const syncNote = c.bankAccountName ? `Synced: ${c.bankAccountName}` : "";
+
+      return `
+        <tr>
+          <td>
+            ${escapeHtml(formatDisplayDate(c.isoDate))}
+            ${depositNote ? `<span class="sub-cell">${escapeHtml(depositNote)}</span>` : ""}
+          </td>
+          <td>
+            <strong>${escapeHtml(c.party)}</strong>
+            <span class="sub-cell"><span class="badge ${escapeHtml(dir)}">${dirLabel}</span></span>
+          </td>
+          <td>
+            <strong>${escapeHtml(c.bankName)}</strong>
+            <span class="sub-cell">Serial: ${escapeHtml(c.serial)}${syncNote ? " • " + escapeHtml(syncNote) : ""}</span>
+          </td>
+          <td class="num"><strong>${formatMoney(amt)}</strong></td>
+          <td>
+            <select class="inline-status-select" data-cheque-status-id="${escapeHtml(c.id)}" aria-label="Cheque status">
+              <option value="in_hand" ${st === "in_hand" ? "selected" : ""}>In Hand (Not Deposited)</option>
+              <option value="deposited" ${st === "deposited" ? "selected" : ""}>Deposited / Cleared</option>
+              <option value="bounced" ${st === "bounced" ? "selected" : ""}>Bounced</option>
+              <option value="cancelled" ${st === "cancelled" ? "selected" : ""}>Cancelled</option>
+            </select>
+          </td>
+          <td>${escapeHtml(c.note || "-")}</td>
+          <td>
+            <div class="btn-group">
+              ${
+                st === "in_hand"
+                  ? `<button type="button" class="btn collect-btn" data-cheque-deposit-id="${escapeHtml(c.id)}">Deposited</button>`
+                  : ""
+              }
+              <button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(c.id)}" data-delete-label="cheque">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  tfoot.innerHTML = `
+    <tr class="total-row">
+      <td colspan="3">Total (${filtered.length} cheque${filtered.length === 1 ? "" : "s"})</td>
+      <td class="num">${formatMoney(filteredSum)}</td>
+      <td colspan="3"></td>
+    </tr>
+  `;
+}
+
+function buildLoanScheduleItems() {
+  const today = todayISO();
+  const scheduleRows = [];
+  const loanSummaries = [];
+
+  for (const loan of state.loans) {
+    const months = Math.max(1, Number(loan.months || 1));
+    const emiAmt = Number(loan.emiAmount || 0);
+    const principal = Number(loan.principal || 0);
+    const startDate = loan.startDate || loan.isoDate;
+    const firstEmi = loan.firstEmiDate || addMonthsClamp(startDate, 1);
+    const paidMap = loan.paidMonths && typeof loan.paidMonths === "object" ? loan.paidMonths : {};
+
+    let doneCount = 0;
+    let pendingCount = 0;
+    let paidTotal = 0;
+    let remainingTotal = 0;
+    let nextPending = null;
+
+    for (let i = 1; i <= months; i++) {
+      const dueDate = addMonthsClamp(firstEmi, i - 1);
+      const paidDate = paidMap[String(i)] || "";
+      const isDone = Boolean(paidDate);
+      const daysDiff = diffDaysISO(dueDate, today);
+
+      if (isDone) {
+        doneCount += 1;
+        paidTotal += emiAmt;
+      } else {
+        pendingCount += 1;
+        remainingTotal += emiAmt;
+        if (!nextPending) {
+          nextPending = { index: i, dueDate, daysDiff, emiAmt };
+        }
+      }
+
+      scheduleRows.push({
+        loanId: loan.id,
+        party: loan.party,
+        loanType: loan.loanType || "loan_taken",
+        index: i,
+        totalMonths: months,
+        monthIso: dueDate.slice(0, 7),
+        monthLabel: formatMonthYear(dueDate),
+        dueDate,
+        emiAmt,
+        isDone,
+        paidDate,
+        daysDiff
+      });
+    }
+
+    loanSummaries.push({
+      loan,
+      months,
+      principal,
+      emiAmt,
+      startDate,
+      firstEmi,
+      doneCount,
+      pendingCount,
+      paidTotal,
+      remainingTotal,
+      nextPending
+    });
+  }
+
+  return { loanSummaries, scheduleRows };
+}
+
+function formatDueCountdown(isDone, paidDate, daysDiff) {
+  if (isDone) {
+    return { cls: "paid", text: `Paid on ${formatDisplayDate(paidDate)}` };
+  }
+  if (daysDiff < 0) {
+    const d = Math.abs(daysDiff);
+    return { cls: "overdue", text: `Overdue by ${d} day${d === 1 ? "" : "s"}` };
+  }
+  if (daysDiff === 0) {
+    return { cls: "today", text: "Due Today!" };
+  }
+  return { cls: "upcoming", text: `Due in ${daysDiff} day${daysDiff === 1 ? "" : "s"}` };
+}
+
+function renderLoanView() {
+  const { loanSummaries, scheduleRows } = buildLoanScheduleItems();
+
+  let totalPrincipal = 0;
+  let totalPaidAmt = 0;
+  let totalPaidCount = 0;
+  let totalRemainingAmt = 0;
+  let totalPendingCount = 0;
+  let nextPendingRow = null;
+  let overdueCount = 0;
+
+  for (const ls of loanSummaries) {
+    totalPrincipal += ls.principal;
+    totalPaidAmt += ls.paidTotal;
+    totalPaidCount += ls.doneCount;
+    totalRemainingAmt += ls.remainingTotal;
+    totalPendingCount += ls.pendingCount;
+  }
+
+  for (const r of scheduleRows) {
+    if (!r.isDone) {
+      if (r.daysDiff <= 0) overdueCount += 1;
+      if (!nextPendingRow || r.dueDate < nextPendingRow.dueDate) {
+        nextPendingRow = r;
+      }
+    }
+  }
+
+  document.getElementById("loan-kpi-principal").textContent = formatMoney(totalPrincipal);
+  document.getElementById("loan-kpi-count").textContent = `${loanSummaries.length} active account${loanSummaries.length === 1 ? "" : "s"}`;
+  document.getElementById("loan-kpi-paid").textContent = formatMoney(totalPaidAmt);
+  document.getElementById("loan-kpi-paid-count").textContent = `${totalPaidCount} EMI${totalPaidCount === 1 ? "" : "s"} done`;
+  document.getElementById("loan-kpi-remaining").textContent = formatMoney(totalRemainingAmt);
+  document.getElementById("loan-kpi-rem-count").textContent = `${totalPendingCount} EMI${totalPendingCount === 1 ? "" : "s"} pending`;
+  document.getElementById("loan-kpi-pending-emi").textContent = nextPendingRow ? formatMoney(nextPendingRow.emiAmt) : formatMoney(0);
+  document.getElementById("loan-kpi-next-note").textContent = nextPendingRow
+    ? `${overdueCount > 0 ? overdueCount + " due/overdue • " : ""}Next: ${formatDisplayDate(nextPendingRow.dueDate)} (${nextPendingRow.party})`
+    : "All EMIs paid";
+
+  const selectedLoan = document.getElementById("loan-filter-loan")?.value || "all";
+  const cardsGrid = document.getElementById("loan-cards-grid");
+  if (loanSummaries.length === 0) {
+    cardsGrid.innerHTML = `<div class="card"><p class="hint">No loans or investments added yet. Add one above to track monthly EMI dates!</p></div>`;
+  } else {
+    cardsGrid.innerHTML = loanSummaries
+      .map((ls) => {
+        const l = ls.loan;
+        const pct = Math.min(100, (ls.doneCount / ls.months) * 100);
+        const typeLabel =
+          l.loanType === "investment_received"
+            ? "Investment"
+            : l.loanType === "loan_given"
+            ? "Loan Given"
+            : "Loan Taken";
+        const nextTxt = ls.nextPending
+          ? `${formatDisplayDate(ls.nextPending.dueDate)} (${formatDueCountdown(false, "", ls.nextPending.daysDiff).text})`
+          : "All EMIs Done";
+        const isSel = selectedLoan === l.id;
+
+        return `
+          <div class="account-card loan-card ${isSel ? "selected" : ""}">
+            <div class="account-card-top">
+              <div>
+                <div class="account-card-title">${escapeHtml(l.party)}</div>
+                <div class="account-card-sub">${typeLabel} • Taken: ${escapeHtml(formatMonthYear(ls.startDate))} (${escapeHtml(formatDisplayDate(ls.startDate))})</div>
+              </div>
+              <button type="button" class="btn delete-btn" data-delete-id="${escapeHtml(l.id)}" data-delete-label="loan">Delete</button>
+            </div>
+            <div class="account-card-balance">${formatMoney(ls.principal)}</div>
+            <div class="loan-emi-pill">
+              <span>Monthly EMI</span>
+              <span>${formatMoney(ls.emiAmt)} / mo</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill income" style="width: ${pct.toFixed(1)}%"></div>
+            </div>
+            <div class="branch-stats-line">
+              <span>${ls.doneCount}/${ls.months} Done • ${ls.pendingCount} Pending</span>
+              <strong>Rem: ${formatMoney(ls.remainingTotal)}</strong>
+            </div>
+            <div class="account-card-sub">Next EMI: <strong>${escapeHtml(nextTxt)}</strong></div>
+            <div class="btn-group">
+              <button type="button" class="btn secondary btn-sm" data-loan-view-id="${escapeHtml(l.id)}">${isSel ? "Show All" : "Schedule"}</button>
+              ${
+                ls.nextPending
+                  ? `<button type="button" class="btn soft-income btn-sm" data-loan-toggle-emi="${escapeHtml(l.id)}" data-emi-index="${ls.nextPending.index}" data-emi-action="done">Pay EMI #${ls.nextPending.index}</button>`
+                  : `<span class="badge done">COMPLETED</span>`
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // Monthly Schedule table
+  const statusFilter = document.getElementById("loan-filter-status")?.value || "all";
+  const monthFilter = document.getElementById("loan-filter-month")?.value || "";
+
+  const filtered = scheduleRows
+    .filter((r) => {
+      if (selectedLoan !== "all" && r.loanId !== selectedLoan) return false;
+      if (statusFilter === "done" && !r.isDone) return false;
+      if (statusFilter === "pending" && r.isDone) return false;
+      if (monthFilter && r.monthIso !== monthFilter) return false;
+      return true;
+    })
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.index - b.index);
+
+  const tbody = document.getElementById("loan-schedule-list");
+  const tfoot = document.getElementById("loan-table-foot");
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="6">No EMI schedule items match your filter.</td></tr>`;
+    tfoot.innerHTML = "";
+    return;
+  }
+
+  let filteredSum = 0;
+  tbody.innerHTML = filtered
+    .map((r) => {
+      filteredSum += r.emiAmt;
+      const cd = formatDueCountdown(r.isDone, r.paidDate, r.daysDiff);
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(r.monthLabel)}</strong>
+            <span class="sub-cell">EMI #${r.index} of ${r.totalMonths}</span>
+          </td>
+          <td><strong>${escapeHtml(r.party)}</strong></td>
+          <td>
+            ${escapeHtml(formatDisplayDate(r.dueDate))}
+            <span class="sub-cell due-countdown ${cd.cls}">${escapeHtml(cd.text)}</span>
+          </td>
+          <td class="num"><strong>${formatMoney(r.emiAmt)}</strong></td>
+          <td>
+            <span class="badge ${r.isDone ? "done" : "pending"}">${r.isDone ? "DONE" : "PENDING"}</span>
+          </td>
+          <td>
+            ${
+              r.isDone
+                ? `<button type="button" class="btn secondary btn-sm" data-loan-toggle-emi="${escapeHtml(r.loanId)}" data-emi-index="${r.index}" data-emi-action="undo">Undo</button>`
+                : `<button type="button" class="btn soft-income btn-sm" data-loan-toggle-emi="${escapeHtml(r.loanId)}" data-emi-index="${r.index}" data-emi-action="done">Mark Done</button>`
+            }
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  tfoot.innerHTML = `
+    <tr class="total-row">
+      <td colspan="3">Total (${filtered.length} installment${filtered.length === 1 ? "" : "s"})</td>
+      <td class="num">${formatMoney(filteredSum)}</td>
       <td colspan="2"></td>
     </tr>
   `;
@@ -3644,6 +4323,154 @@ document.getElementById("asset-export-btn").addEventListener("click", () => {
   downloadBlob(csv, `asset-report-${todayISO()}.csv`, "text/csv;charset=utf-8;");
 });
 
+// 10. Cheque List Form & Export
+document.getElementById("cheque-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const direction = document.getElementById("chq-direction").value;
+  const party = document.getElementById("chq-party").value.trim();
+  const bankName = document.getElementById("chq-bank").value.trim();
+  const serial = document.getElementById("chq-serial").value.trim();
+  const amount = parseFloat(document.getElementById("chq-amount").value);
+  const isoDate = document.getElementById("chq-date").value || todayISO();
+  const depositDate = document.getElementById("chq-deposit-date").value || "";
+  const status = document.getElementById("chq-status").value;
+  const bankAccountId = document.getElementById("chq-bank-account").value || "";
+  const bankAcc = bankAccountId ? getAccountById(bankAccountId) : null;
+  const bankAccountName = bankAcc ? formatAccountOptionText(bankAcc) : "";
+  const note = document.getElementById("chq-note").value.trim();
+
+  if (!party || !bankName || !serial || !(amount > 0)) {
+    showToast("Fill party name, bank, serial and amount", "error");
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "cheque",
+      direction,
+      party,
+      bankName,
+      serial,
+      amount,
+      status,
+      depositDate: status === "deposited" && !depositDate ? todayISO() : depositDate,
+      bankAccountId,
+      bankAccountName,
+      note,
+      isoDate,
+      date: formatDisplayDate(isoDate),
+      createdAt: serverTimestamp()
+    });
+    e.target.reset();
+    document.getElementById("chq-date").value = todayISO();
+    showToast("Cheque entry saved", "success");
+  } catch (err) {
+    showToast("Error saving cheque: " + err.message, "error");
+  }
+});
+
+document.getElementById("chq-export-btn").addEventListener("click", () => {
+  const headers = ["Date", "Type", "Party", "Bank", "Serial", "Amount", "Status", "Deposit Date", "Note"];
+  const rows = state.cheques.map((c) => [
+    c.isoDate,
+    c.direction === "issued" ? "Issued" : "Received",
+    c.party || "",
+    c.bankName || "",
+    c.serial || "",
+    Number(c.amount || 0).toFixed(2),
+    c.status || "in_hand",
+    c.depositDate || "",
+    c.note || ""
+  ]);
+  const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n");
+  downloadBlob(csv, `cheque-list-${todayISO()}.csv`, "text/csv;charset=utf-8;");
+});
+
+// 11. Loan & Investment Form, Schedule Reset & Export
+document.getElementById("loan-start-date").addEventListener("change", (e) => {
+  if (e.target.value) {
+    document.getElementById("loan-emi-date").value = addMonthsClamp(e.target.value, 1);
+  }
+});
+document.getElementById("loan-channel").addEventListener("change", () => {
+  syncChannelAccountPicker("loan-channel", "loan-account-wrap", "loan-account");
+});
+
+document.getElementById("loan-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const loanType = document.getElementById("loan-type").value;
+  const party = document.getElementById("loan-party").value.trim();
+  const principal = parseFloat(document.getElementById("loan-amount").value);
+  const emiAmount = parseFloat(document.getElementById("loan-emi").value);
+  const months = parseInt(document.getElementById("loan-months").value, 10) || 1;
+  const startDate = document.getElementById("loan-start-date").value || todayISO();
+  const firstEmiDate = document.getElementById("loan-emi-date").value || addMonthsClamp(startDate, 1);
+  const channel = document.getElementById("loan-channel").value || "none";
+  const accountMeta = channel === "none" ? { channel: "none", accountId: "", accountName: "" } : getSelectedAccountMeta("loan-channel", "loan-account");
+  const note = document.getElementById("loan-note").value.trim();
+
+  if (!party || !(principal > 0) || !(emiAmount > 0)) {
+    showToast("Enter valid party name, principal and monthly EMI amount", "error");
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "transactions"), {
+      uid: state.user.uid,
+      recordType: "loan",
+      loanType,
+      party,
+      principal,
+      emiAmount,
+      months,
+      startDate,
+      firstEmiDate,
+      paidMonths: {},
+      note,
+      ...accountMeta,
+      isoDate: startDate,
+      date: formatDisplayDate(startDate),
+      createdAt: serverTimestamp()
+    });
+    e.target.reset();
+    document.getElementById("loan-months").value = "12";
+    document.getElementById("loan-start-date").value = todayISO();
+    document.getElementById("loan-emi-date").value = addMonthsClamp(todayISO(), 1);
+    syncChannelAccountPicker("loan-channel", "loan-account-wrap", "loan-account");
+    showToast("Loan / Investment saved", "success");
+  } catch (err) {
+    showToast("Error saving loan: " + err.message, "error");
+  }
+});
+
+document.getElementById("loan-reset-btn").addEventListener("click", () => {
+  document.getElementById("loan-filter-loan").value = "all";
+  document.getElementById("loan-filter-status").value = "all";
+  document.getElementById("loan-filter-month").value = "";
+  renderLoanView();
+});
+
+document.getElementById("loan-export-btn").addEventListener("click", () => {
+  const { scheduleRows } = buildLoanScheduleItems();
+  const headers = ["Month", "EMI #", "Lender / Investor", "Due Date", "EMI Amount", "Status", "Paid Date"];
+  const rows = scheduleRows.map((r) => [
+    r.monthLabel,
+    `${r.index}/${r.totalMonths}`,
+    r.party,
+    r.dueDate,
+    r.emiAmt.toFixed(2),
+    r.isDone ? "DONE" : "PENDING",
+    r.paidDate || ""
+  ]);
+  const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n");
+  downloadBlob(csv, `loan-emi-schedule-${todayISO()}.csv`, "text/csv;charset=utf-8;");
+});
+
 // ---------- Filter Listeners & Table Actions ----------
 
 [
@@ -3668,6 +4495,12 @@ document.getElementById("asset-export-btn").addEventListener("click", () => {
   "asset-filter-branch",
   "asset-filter-category",
   "asset-search",
+  "chq-search",
+  "chq-filter-status",
+  "chq-filter-direction",
+  "loan-filter-loan",
+  "loan-filter-status",
+  "loan-filter-month",
   "cour-search",
   "cour-filter-service",
   "cour-from",
@@ -3791,6 +4624,57 @@ document.getElementById("main-content").addEventListener("click", async (e) => {
     return;
   }
 
+  const chqDepBtn = e.target.closest("[data-cheque-deposit-id]");
+  if (chqDepBtn) {
+    const chqId = chqDepBtn.dataset.chequeDepositId;
+    try {
+      await updateDoc(doc(db, "transactions", chqId), {
+        status: "deposited",
+        depositDate: todayISO()
+      });
+      showToast("Cheque marked as Deposited", "success");
+    } catch (err) {
+      showToast("Failed to update cheque: " + err.message, "error");
+    }
+    return;
+  }
+
+  const loanViewBtn = e.target.closest("[data-loan-view-id]");
+  if (loanViewBtn) {
+    const sel = document.getElementById("loan-filter-loan");
+    if (sel) {
+      const targetId = loanViewBtn.dataset.loanViewId;
+      sel.value = sel.value === targetId ? "all" : targetId;
+      renderLoanView();
+      document.getElementById("loan-schedule-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return;
+  }
+
+  const loanToggleBtn = e.target.closest("[data-loan-toggle-emi]");
+  if (loanToggleBtn) {
+    const loanId = loanToggleBtn.dataset.loanToggleEmi;
+    const emiIdx = String(loanToggleBtn.dataset.emiIndex);
+    const action = loanToggleBtn.dataset.emiAction;
+    const loan = state.loans.find((l) => l.id === loanId);
+    if (!loan) return;
+
+    const nextPaid = { ...(loan.paidMonths || {}) };
+    if (action === "undo") {
+      delete nextPaid[emiIdx];
+    } else {
+      nextPaid[emiIdx] = todayISO();
+    }
+
+    try {
+      await updateDoc(doc(db, "transactions", loanId), { paidMonths: nextPaid });
+      showToast(action === "undo" ? `EMI #${emiIdx} marked Pending` : `EMI #${emiIdx} marked Done`, "success");
+    } catch (err) {
+      showToast("Failed to update EMI: " + err.message, "error");
+    }
+    return;
+  }
+
   const delBtn = e.target.closest("[data-delete-id]");
   if (delBtn) {
     deleteFirestoreDoc(delBtn.dataset.deleteId, delBtn.dataset.deleteLabel || "record");
@@ -3823,6 +4707,24 @@ document.getElementById("main-content").addEventListener("click", async (e) => {
 });
 
 document.getElementById("main-content").addEventListener("change", async (e) => {
+  const chqSelect = e.target.closest("[data-cheque-status-id]");
+  if (chqSelect) {
+    const id = chqSelect.dataset.chequeStatusId;
+    const nextStatus = chqSelect.value;
+    const existing = state.cheques.find((c) => c.id === id);
+    const updates = { status: nextStatus };
+    if (nextStatus === "deposited" && !existing?.depositDate) {
+      updates.depositDate = todayISO();
+    }
+    try {
+      await updateDoc(doc(db, "transactions", id), updates);
+      showToast(`Cheque status updated to ${nextStatus.replace("_", " ")}`, "success");
+    } catch (err) {
+      showToast("Failed to update cheque: " + err.message, "error");
+    }
+    return;
+  }
+
   const statusSelect = e.target.closest("[data-courier-status-id]");
   if (statusSelect) {
     const id = statusSelect.dataset.courierStatusId;
